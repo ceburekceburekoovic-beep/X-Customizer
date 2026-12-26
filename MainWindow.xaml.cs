@@ -251,11 +251,15 @@ public partial class MainWindow : Window
                 _settings.WallpaperMotionStrength = 65; _settings.WallpaperMotionSpeed = 55;
                 break;
             case "Минимум нагрузки":
+                _settings.ThreeDSceneEnabled = false;
+                StopDesktop3DScene();
                 _settings.EffectsFpsLimit = 15; _settings.ParticleDensity = 5;
                 _settings.ParticleSpeed = 20; _settings.ParticleSize = 30;
                 _settings.WallpaperMotionStrength = 15; _settings.WallpaperMotionSpeed = 20;
                 break;
             case "Игровой режим":
+                _settings.ThreeDSceneEnabled = false;
+                StopDesktop3DScene();
                 _settings.EffectsFpsLimit = 30; _settings.ParticleDensity = 0;
                 _settings.ParticleSpeed = 1; _settings.WallpaperMotionStrength = 0;
                 break;
