@@ -65,8 +65,10 @@ public sealed class SettingsStore
         settings.WallpaperMotionStrength = Math.Clamp(settings.WallpaperMotionStrength, 0, 100);
         settings.WallpaperMotionSpeed = Math.Clamp(settings.WallpaperMotionSpeed, 1, 100);
 
-        if (settings.ParticleColor is not ("Crimson" or "Ice" or "White" or "Gold"))
-            settings.ParticleColor = "Crimson";
+        if (settings.ParticleColor is not ("Auto" or "Crimson" or "Ice" or "White" or "Gold"))
+            settings.ParticleColor = "Auto";
+        if (settings.ParticleStyle is not ("Auto" or "Dust" or "Snow" or "Embers" or "Fireflies" or "Aurora"))
+            settings.ParticleStyle = "Auto";
 
         settings.PreferenceCounts ??= new Dictionary<string, int>();
         settings.PreferenceCounts = settings.PreferenceCounts
