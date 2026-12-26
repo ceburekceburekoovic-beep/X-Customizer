@@ -198,6 +198,7 @@ public partial class MainWindow : Window
         SetComboSelection(FpsCombo, _settings.EffectsFpsLimit.ToString());
         DensitySlider.Value = _settings.ParticleDensity;
         DensityText.Text = _settings.ParticleDensity.ToString();
+        _desktopParticles?.UpdateSettings(_settings.ParticleDensity, _settings.EffectsFpsLimit, _settings.ParticleSpeed, _settings.ParticleSize, _settings.ParticleColor, _settings.PauseEffectsInFullscreen);
     }
     private void UpdateProfileDescription()
     {
@@ -219,7 +220,7 @@ public partial class MainWindow : Window
         DensityText.Text = _settings.ParticleDensity.ToString();
         if (FpsCombo.SelectedItem is ComboBoxItem selected && int.TryParse(selected.Tag?.ToString(), out int fps)) _settings.EffectsFpsLimit = fps;
         _settings.PauseEffectsInFullscreen = PauseFullscreenCheck.IsChecked == true;
-        _desktopParticles?.UpdateSettings(_settings.ParticleDensity, _settings.EffectsFpsLimit, _settings.ParticleSpeed, _settings.ParticleSize, _settings.ParticleColor);
+        _desktopParticles?.UpdateSettings(_settings.ParticleDensity, _settings.EffectsFpsLimit, _settings.ParticleSpeed, _settings.ParticleSize, _settings.ParticleColor, _settings.PauseEffectsInFullscreen);
         SaveSettings();
     }
 
@@ -257,7 +258,7 @@ public partial class MainWindow : Window
     private void StartDesktopParticles()
     {
         StopDesktopParticles();
-        _desktopParticles = new DesktopParticlesWindow(_settings.ParticleDensity, _settings.EffectsFpsLimit, _settings.ParticleSpeed, _settings.ParticleSize, _settings.ParticleColor);
+        _desktopParticles = new DesktopParticlesWindow(_settings.ParticleDensity, _settings.EffectsFpsLimit, _settings.ParticleSpeed, _settings.ParticleSize, _settings.ParticleColor, _settings.PauseEffectsInFullscreen);
         _desktopParticles.HostingFailed += error => Dispatcher.Invoke(() =>
         {
             _desktopParticles = null;
@@ -278,7 +279,7 @@ public partial class MainWindow : Window
     private void StartDesktopWallpaper(string path)
     {
         StopDesktopWallpaper();
-        _desktopWallpaper = new DesktopWallpaperWindow(path, _settings.WallpaperMotionStrength, _settings.WallpaperMotionSpeed);
+        _desktopWallpaper = new DesktopWallpaperWindow(path, _settings.WallpaperMotionStrength, _settings.WallpaperMotionSpeed, _settings.PauseEffectsInFullscreen);
         _desktopWallpaper.HostingFailed += error => Dispatcher.Invoke(() =>
         {
             _desktopWallpaper = null;
