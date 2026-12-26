@@ -120,8 +120,11 @@ internal static class DesktopLayerHost
     {
         IntPtr progman = FindWindow("Progman", null);
         if (progman != IntPtr.Zero)
+        {
+            // Different Windows builds respond to different WorkerW creation messages.
             SendMessageTimeout(progman, WmWorkerw, new IntPtr(0xD), new IntPtr(0x1), SmtoNormal, 1000, out _);
             SendMessageTimeout(progman, WmWorkerw, IntPtr.Zero, IntPtr.Zero, SmtoNormal, 1000, out _);
+        }
 
         IntPtr result = IntPtr.Zero;
         EnumWindows((top, _) =>
