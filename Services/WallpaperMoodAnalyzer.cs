@@ -4,7 +4,7 @@ using System.Windows.Media.Imaging;
 
 namespace XCustomizer.Services;
 
-public sealed record WallpaperMood(Color Accent, string ParticleStyle, string MoodName);
+public sealed record WallpaperMood(Color Accent, string ParticleStyle, string MoodName, string RecommendedTheme);
 
 /// <summary>Small offline image sampler. It derives an accent and ambient effect style from the active wallpaper.</summary>
 public static class WallpaperMoodAnalyzer
@@ -35,7 +35,15 @@ public static class WallpaperMoodAnalyzer
             "Fireflies" => "Природная атмосфера",
             _ => "Спокойная атмосфера"
         };
-        return new WallpaperMood(accent, style, mood);
+        string theme = style switch
+        {
+            "Snow" => "Arctic Blue",
+            "Embers" => "Amber Dusk",
+            "Aurora" => "Violet Pulse",
+            "Fireflies" => "Emerald",
+            _ => "Crimson Night"
+        };
+        return new WallpaperMood(accent, style, mood, theme);
     }
 
     private static Color SampleAccent(string path)
