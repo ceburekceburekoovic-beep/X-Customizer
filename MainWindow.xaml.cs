@@ -19,7 +19,6 @@ public partial class MainWindow : Window
     private AppSettings _settings = new();
     private bool _loading;
     private readonly Dictionary<string, Grid> _pages = new();
-    private DockWindow? _dock;
     private ParticlePreviewWindow? _particlePreview;
     private DesktopParticlesWindow? _desktopParticles;
     private DesktopWallpaperWindow? _desktopWallpaper;
@@ -39,7 +38,7 @@ public partial class MainWindow : Window
         _saveTimer.Tick += (_, _) => SaveSettingsNow();
         _pages["Dashboard"] = DashboardPage; _pages["Wallpapers"] = WallpapersPage;
         _pages["Themes"] = ThemesPage; _pages["Effects"] = EffectsPage;
-        _pages["Interface"] = InterfacePage; _pages["Dock"] = DockPage;
+        _pages["Interface"] = InterfacePage;
         _pages["Adaptive"] = AdaptivePage; _pages["Performance"] = PerformancePage;
         _pages["Settings"] = SettingsPage;
         ThemeList.ItemsSource = ThemeCatalog.All;
@@ -63,6 +62,7 @@ public partial class MainWindow : Window
         ParticleSpeedSlider.Value = Math.Clamp(_settings.ParticleSpeed, 1, 100);
         ParticleSizeSlider.Value = Math.Clamp(_settings.ParticleSize, 10, 100);
         SetComboSelectionByContent(ParticleColorCombo, _settings.ParticleColor);
+        SetComboSelectionByContent(ParticleStyleCombo, _settings.ParticleStyle);
         WallpaperMotionCheck.IsChecked = _settings.WallpaperMotionEnabled;
         MotionStrengthSlider.Value = Math.Clamp(_settings.WallpaperMotionStrength, 0, 100);
         MotionSpeedSlider.Value = Math.Clamp(_settings.WallpaperMotionSpeed, 1, 100);
@@ -70,8 +70,6 @@ public partial class MainWindow : Window
         LearnCheck.IsChecked = _settings.LearnFromChoices;
         AutoApplyCheck.IsChecked = _settings.AutoApplySuggestions;
         StartupCheck.IsChecked = SafeReadStartup();
-        DockEnabledCheck.IsChecked = _settings.DockEnabled;
-        if (_settings.DockEnabled) ShowDock();
         ApplyTheme(_settings.SelectedTheme);
         ReloadWallpaperLibrary();
         UpdateAdaptiveSummary();
@@ -171,6 +169,7 @@ public partial class MainWindow : Window
             _settings.LastWallpaperPath = item.Path;
             if (_settings.WallpaperMotionEnabled) StartDesktopWallpaper(item.Path);
             else StopDesktopWallpaper();
+            _desktopParticles?.UpdateSettings(_settings.ParticleDensity, _settings.EffectsFpsLimit, _settings.ParticleSpeed, _settings.ParticleSize, _settings.ParticleColor, _settings.PauseEffectsInFullscreen, item.Path, _settings.ParticleStyle);
             _adaptive.RecordChoice(_settings, "Обои: " + item.Category);
             SaveSettings();
             SetStatus("Обои применены.");
@@ -251,7 +250,7 @@ public partial class MainWindow : Window
         ParticleSizeSlider.Value = _settings.ParticleSize;
         MotionStrengthSlider.Value = _settings.WallpaperMotionStrength;
         MotionSpeedSlider.Value = _settings.WallpaperMotionSpeed;
-        _desktopParticles?.UpdateSettings(_settings.ParticleDensity, _settings.EffectsFpsLimit, _settings.ParticleSpeed, _settings.ParticleSize, _settings.ParticleColor, _settings.PauseEffectsInFullscreen);
+        _desktopParticles?.UpdateSettings(_settings.ParticleDensity, _settings.EffectsFpsLimit, _settings.ParticleSpeed, _settings.ParticleSize, _settings.ParticleColor, _settings.PauseEffectsInFullscreen, _settings.LastWallpaperPath, _settings.ParticleStyle);
         _desktopWallpaper?.UpdateSettings(_settings.WallpaperMotionStrength, _settings.WallpaperMotionSpeed, _settings.PauseEffectsInFullscreen);
     }
     private void UpdateProfileDescription()
@@ -270,7 +269,8 @@ public partial class MainWindow : Window
         _settings.ParticleDensity = (int)Math.Round(DensitySlider.Value);
         _settings.ParticleSpeed = (int)Math.Round(ParticleSpeedSlider.Value);
         _settings.ParticleSize = (int)Math.Round(ParticleSizeSlider.Value);
-        _settings.ParticleColor = (ParticleColorCombo.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Crimson";
+        _settings.ParticleColor = (ParticleColorCombo.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Auto";
+        _settings.ParticleStyle = (ParticleStyleCombo.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Auto";
         DensityText.Text = _settings.ParticleDensity.ToString();
         if (FpsCombo.SelectedItem is ComboBoxItem selected && int.TryParse(selected.Tag?.ToString(), out int fps)) _settings.EffectsFpsLimit = fps;
         _settings.PauseEffectsInFullscreen = PauseFullscreenCheck.IsChecked == true;
@@ -318,7 +318,7 @@ public partial class MainWindow : Window
     private void StartDesktopParticles()
     {
         StopDesktopParticles();
-        _desktopParticles = new DesktopParticlesWindow(_settings.ParticleDensity, _settings.EffectsFpsLimit, _settings.ParticleSpeed, _settings.ParticleSize, _settings.ParticleColor, _settings.PauseEffectsInFullscreen);
+        _desktopParticles = new DesktopParticlesWindow(_settings.ParticleDensity, _settings.EffectsFpsLimit, _settings.ParticleSpeed, _settings.ParticleSize, _settings.ParticleColor, _settings.PauseEffectsInFullscreen, _settings.LastWallpaperPath, _settings.ParticleStyle);
         _desktopParticles.HostingFailed += error => Dispatcher.Invoke(() =>
         {
             _desktopParticles = null;
@@ -353,7 +353,7 @@ public partial class MainWindow : Window
             _desktopWallpaperPath = null;
             SetStatus(error + " Обычные статичные обои Windows сохранены.");
         });
-        SetStatus("Запускаю движение обоев на рабочем столе...");
+        SetStatus("Слой движения обоев запущен. Эффект будет заметен на рабочем столе.");
         _desktopWallpaper.Show();
     }
 
@@ -402,27 +402,6 @@ public partial class MainWindow : Window
             ShowError("Не удалось изменить автозапуск", ex.Message);
         }
     }
-    private void DockSetting_Changed(object sender, RoutedEventArgs e)
-    {
-        if (_loading) return;
-        _settings.DockEnabled = DockEnabledCheck.IsChecked == true;
-        if (_settings.DockEnabled) ShowDock(); else HideDock();
-        SaveSettings();
-        SetStatus(_settings.DockEnabled ? "Док-панель включена." : "Док-панель скрыта.");
-    }
-    private void ShowDock()
-    {
-        if (_dock is { IsVisible: true }) return;
-        _dock = new DockWindow();
-        _dock.Closed += (_, _) => { if (_settings.DockEnabled) { _settings.DockEnabled = false; _loading = true; DockEnabledCheck.IsChecked = false; _loading = false; SaveSettings(); } };
-        _dock.Show();
-    }
-    private void HideDock()
-    {
-        if (_dock is null) return;
-        var old = _dock; _dock = null;
-        old.Close();
-    }
     private void MotionPreview_Click(object sender, RoutedEventArgs e)
     {
         if (WallpaperList.SelectedItem is not WallpaperEntry item)
@@ -468,7 +447,6 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         SaveSettingsNow();
-        HideDock();
         _particlePreview?.Close();
         StopDesktopParticles();
         StopDesktopWallpaper();
