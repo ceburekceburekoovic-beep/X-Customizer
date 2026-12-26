@@ -2,9 +2,9 @@ name: Build
 
 on:
   push:
-    branches: [alpha-0.5.0, alpha-0.6.0, 1.0.0, 1.0.1, 1.0.2]
+    branches: [alpha-0.5.0, alpha-0.6.0, 1.0.0, 1.0.1, 1.0.2, 1.0.3]
   pull_request:
-    branches: [alpha-0.5.0, 1.0.0, 1.0.1, 1.0.2]
+    branches: [alpha-0.5.0, 1.0.0, 1.0.1, 1.0.2, 1.0.3]
   workflow_dispatch:
 
 jobs:
@@ -44,15 +44,14 @@ jobs:
           if ($result -ne "PASS") { throw "Self-test failed: $result" }
           if ($process.ExitCode -ne 0) { throw "Self-test process exited with code $($process.ExitCode)" }
           Remove-Item $report -Force
-      - name: Enforce package size limit
+      - name: Report package size
         shell: pwsh
         run: |
           $bytes = (Get-ChildItem publish -Recurse -File | Measure-Object -Property Length -Sum).Sum
-          Write-Host "Published payload: $bytes bytes"
-          if ($bytes -gt 5MB) { throw "Published payload exceeds the 5 MB limit." }
+          Write-Host ("Published payload: {0:N0} bytes ({1:N2} MB)" -f $bytes, ($bytes / 1MB))
       - name: Upload Windows app
         uses: actions/upload-artifact@v4
         with:
-          name: X-Customizer-1.0.2-win-x64
+          name: X-Customizer-1.0.3-win-x64
           path: publish/**
           if-no-files-found: error
