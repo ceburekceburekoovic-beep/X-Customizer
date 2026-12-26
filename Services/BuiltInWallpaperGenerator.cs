@@ -56,7 +56,7 @@ internal static class BuiltInWallpaperGenerator
         visual.Transform = new ScaleTransform(OutputW / (double)W, OutputH / (double)H);
         var bitmap = new RenderTargetBitmap(OutputW, OutputH, 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(visual);
-        var encoder = new JpegBitmapEncoder { QualityLevel = 96 };
+        var encoder = new JpegBitmapEncoder { QualityLevel = 97 };
         encoder.Frames.Add(BitmapFrame.Create(bitmap));
         using var output = File.Create(path);
         encoder.Save(output);
@@ -238,7 +238,7 @@ internal static class BuiltInWallpaperGenerator
         Poly(dc,new SolidColorBrush(Color.FromArgb((byte)230,5,17,29)),new Point(0,1010),new Point(420,830),new Point(880,1040),new Point(1330,790),new Point(1710,1010),new Point(W,850),new Point(W,H),new Point(0,H));
         if (variant is 0 or 1 or 4 or 6) Trees(dc,r,variant==1?190:130,Color.FromRgb(5,22,28));
         for(int i=0;i<1800;i++){double x=r.NextDouble()*W,y=650+r.NextDouble()*420,len=12+r.NextDouble()*110;dc.DrawLine(new Pen(new SolidColorBrush(Color.FromArgb((byte)r.Next(8,38),accent.R,accent.G,accent.B)),1),new Point(x,y),new Point(x+len,y+1));}
-        Grain(dc,r,24000,accent);
+        Grain(dc,r,45000,accent);
     }
 
 
