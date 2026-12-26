@@ -80,7 +80,7 @@ public partial class App : Application
                         if (normalized.EffectsFpsLimit != 30 || normalized.ParticleDensity != 100
                             || normalized.ParticleSpeed != 1 || normalized.ParticleSize != 10
                             || normalized.WallpaperMotionStrength != 0 || normalized.WallpaperMotionSpeed != 100
-                            || normalized.ParticleColor != "Crimson"
+                            || normalized.ParticleColor != "Auto"
                             || normalized.PreferenceCounts.Count != 1 || !normalized.PreferenceCounts.ContainsKey("valid"))
                             throw new InvalidOperationException("Settings normalization test failed.");
                     }
@@ -95,6 +95,10 @@ public partial class App : Application
 
                     foreach (var wallpaper in wallpapers)
                     {
+                        var mood = WallpaperMoodAnalyzer.Analyze(wallpaper.Path);
+                        if (mood.ParticleStyle is not ("Snow" or "Embers" or "Aurora" or "Fireflies" or "Dust"))
+                            throw new InvalidOperationException($"Mood analyzer returned an unknown style for {wallpaper.Name}.");
+
                         var bitmap = new BitmapImage();
                         bitmap.BeginInit();
                         bitmap.CacheOption = BitmapCacheOption.OnLoad;
