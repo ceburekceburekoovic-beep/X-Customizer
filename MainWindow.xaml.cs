@@ -23,6 +23,11 @@ public partial class MainWindow : Window
     private ParticlePreviewWindow? _particlePreview;
     private DesktopParticlesWindow? _desktopParticles;
     private DesktopWallpaperWindow? _desktopWallpaper;
+    private string? _desktopWallpaperPath;
+    private readonly System.Windows.Threading.DispatcherTimer _saveTimer = new()
+    {
+        Interval = TimeSpan.FromMilliseconds(400)
+    };
 
     public MainWindow()
     {
@@ -30,6 +35,7 @@ public partial class MainWindow : Window
         // Suppress settings handlers until every named control has been initialized.
         _loading = true;
         InitializeComponent();
+        _saveTimer.Tick += (_, _) => SaveSettingsNow();
         _pages["Dashboard"] = DashboardPage; _pages["Wallpapers"] = WallpapersPage;
         _pages["Themes"] = ThemesPage; _pages["Effects"] = EffectsPage;
         _pages["Interface"] = InterfacePage; _pages["Dock"] = DockPage;
@@ -130,11 +136,21 @@ public partial class MainWindow : Window
     {
         string? selectedCategory = (CategoryFilter.SelectedItem as ComboBoxItem)?.Content?.ToString();
         var all = _library.GetAll();
-        WallpaperList.ItemsSource = string.IsNullOrWhiteSpace(selectedCategory) || selectedCategory == "Все категории"
-            ? all : all.Where(w => w.Category == selectedCategory).ToList();
+        string query = WallpaperSearchBox?.Text?.Trim() ?? string.Empty;
+        WallpaperList.ItemsSource = all
+            .Where(w => string.IsNullOrWhiteSpace(selectedCategory) || selectedCategory == "Все категории" || w.Category == selectedCategory)
+            .Where(w => string.IsNullOrWhiteSpace(query)
+                || w.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase)
+                || w.Category.Contains(query, StringComparison.CurrentCultureIgnoreCase))
+            .ToList();
         DashboardWallpaperCount.Text = all.Count.ToString();
     }
     private void CategoryFilter_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_loading && WallpaperList is not null) ReloadWallpaperLibrary();
+    }
+
+    private void WallpaperSearch_Changed(object sender, TextChangedEventArgs e)
     {
         if (!_loading && WallpaperList is not null) ReloadWallpaperLibrary();
     }
@@ -232,6 +248,7 @@ public partial class MainWindow : Window
         MotionStrengthSlider.Value = _settings.WallpaperMotionStrength;
         MotionSpeedSlider.Value = _settings.WallpaperMotionSpeed;
         _desktopParticles?.UpdateSettings(_settings.ParticleDensity, _settings.EffectsFpsLimit, _settings.ParticleSpeed, _settings.ParticleSize, _settings.ParticleColor, _settings.PauseEffectsInFullscreen);
+        _desktopWallpaper?.UpdateSettings(_settings.WallpaperMotionStrength, _settings.WallpaperMotionSpeed, _settings.PauseEffectsInFullscreen);
     }
     private void UpdateProfileDescription()
     {
@@ -254,7 +271,7 @@ public partial class MainWindow : Window
         if (FpsCombo.SelectedItem is ComboBoxItem selected && int.TryParse(selected.Tag?.ToString(), out int fps)) _settings.EffectsFpsLimit = fps;
         _settings.PauseEffectsInFullscreen = PauseFullscreenCheck.IsChecked == true;
         _desktopParticles?.UpdateSettings(_settings.ParticleDensity, _settings.EffectsFpsLimit, _settings.ParticleSpeed, _settings.ParticleSize, _settings.ParticleColor, _settings.PauseEffectsInFullscreen);
-        if (_settings.WallpaperMotionEnabled && !string.IsNullOrWhiteSpace(_settings.LastWallpaperPath) && File.Exists(_settings.LastWallpaperPath)) StartDesktopWallpaper(_settings.LastWallpaperPath);
+        _desktopWallpaper?.UpdateSettings(_settings.WallpaperMotionStrength, _settings.WallpaperMotionSpeed, _settings.PauseEffectsInFullscreen);
         SaveSettings();
     }
 
@@ -287,7 +304,10 @@ public partial class MainWindow : Window
         _settings.WallpaperMotionStrength = (int)Math.Round(MotionStrengthSlider.Value);
         _settings.WallpaperMotionSpeed = (int)Math.Round(MotionSpeedSlider.Value);
         if (_settings.WallpaperMotionEnabled && !string.IsNullOrWhiteSpace(_settings.LastWallpaperPath) && File.Exists(_settings.LastWallpaperPath))
-            StartDesktopWallpaper(_settings.LastWallpaperPath);
+        {
+            if (_desktopWallpaper is null) StartDesktopWallpaper(_settings.LastWallpaperPath);
+            else _desktopWallpaper.UpdateSettings(_settings.WallpaperMotionStrength, _settings.WallpaperMotionSpeed, _settings.PauseEffectsInFullscreen);
+        }
         SaveSettings();
     }
 
@@ -314,11 +334,19 @@ public partial class MainWindow : Window
 
     private void StartDesktopWallpaper(string path)
     {
+        if (_desktopWallpaper is not null && string.Equals(_desktopWallpaperPath, path, StringComparison.OrdinalIgnoreCase))
+        {
+            _desktopWallpaper.UpdateSettings(_settings.WallpaperMotionStrength, _settings.WallpaperMotionSpeed, _settings.PauseEffectsInFullscreen);
+            return;
+        }
+
         StopDesktopWallpaper();
+        _desktopWallpaperPath = path;
         _desktopWallpaper = new DesktopWallpaperWindow(path, _settings.WallpaperMotionStrength, _settings.WallpaperMotionSpeed, _settings.PauseEffectsInFullscreen);
         _desktopWallpaper.HostingFailed += error => Dispatcher.Invoke(() =>
         {
             _desktopWallpaper = null;
+            _desktopWallpaperPath = null;
             SetStatus(error + " Обычные статичные обои Windows сохранены.");
         });
         SetStatus("Запускаю движение обоев на рабочем столе...");
@@ -328,7 +356,7 @@ public partial class MainWindow : Window
     private void StopDesktopWallpaper()
     {
         if (_desktopWallpaper is null) return;
-        var old = _desktopWallpaper; _desktopWallpaper = null; old.Close();
+        var old = _desktopWallpaper; _desktopWallpaper = null; _desktopWallpaperPath = null; old.Close();
     }
     private void AdaptiveSetting_Changed(object sender, RoutedEventArgs e)
     {
@@ -420,10 +448,27 @@ public partial class MainWindow : Window
     }
     private void SaveSettings()
     {
+        _saveTimer.Stop();
+        _saveTimer.Start();
+    }
+
+    private void SaveSettingsNow()
+    {
+        _saveTimer.Stop();
         try { _store.Save(_settings); }
         catch (Exception ex) { ShowError("Не удалось сохранить настройки", ex.Message); }
     }
+
     private void SetStatus(string message) => StatusText.Text = message;
-    protected override void OnClosed(EventArgs e) { HideDock(); _particlePreview?.Close(); StopDesktopParticles(); StopDesktopWallpaper(); base.OnClosed(e); }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        SaveSettingsNow();
+        HideDock();
+        _particlePreview?.Close();
+        StopDesktopParticles();
+        StopDesktopWallpaper();
+        base.OnClosed(e);
+    }
     private void ShowError(string title, string message) { MessageBox.Show(this, message, title, MessageBoxButton.OK, MessageBoxImage.Warning); SetStatus(title + ": " + message); }
 }
