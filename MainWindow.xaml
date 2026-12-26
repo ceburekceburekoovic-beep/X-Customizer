@@ -1,7 +1,7 @@
 <Window x:Class="XCustomizer.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="X-Customizer 1.1.0" Height="900" Width="1440" MinHeight="760" MinWidth="1120"
+        Title="X-Customizer 1.2.0" Height="900" Width="1440" MinHeight="760" MinWidth="1120"
         WindowStartupLocation="CenterScreen" Background="{DynamicResource BackgroundBrush}"
         Foreground="{DynamicResource TextBrush}" Loaded="Window_Loaded">
     <Window.Resources>
@@ -165,7 +165,7 @@
                         </StackPanel>
                     </StackPanel>
                     <Border Background="{DynamicResource PanelLightBrush}" CornerRadius="7" Padding="9,6" Margin="0,18,0,24">
-                        <TextBlock Text="VERSION 1.1.0  ·  MOOD ENGINE" FontSize="9" Foreground="#B6C2D3" HorizontalAlignment="Center"/>
+                        <TextBlock Text="VERSION 1.2.0  ·  MOOD ENGINE" FontSize="9" Foreground="#B6C2D3" HorizontalAlignment="Center"/>
                     </Border>
                     <TextBlock Text="WORKSPACE" FontSize="9" Foreground="#68788E" FontWeight="Bold" Margin="5,0,0,8"/>
                     <Button Style="{StaticResource NavButton}" Content="⌂    Обзор" Tag="Dashboard" Click="Nav_Click"/>
@@ -254,7 +254,7 @@
                 <Grid x:Name="SettingsPage" Visibility="Collapsed"><StackPanel><TextBlock Text="Настройки" Style="{StaticResource SectionTitle}"/><Border Style="{StaticResource Card}" Margin="0,22,0,0"><StackPanel><TextBlock Text="Запуск и данные" FontSize="18" FontWeight="SemiBold"/><CheckBox x:Name="StartupCheck" Content="Запускать X-Customizer вместе с Windows" Checked="StartupSetting_Changed" Unchecked="StartupSetting_Changed"/><Button Content="Открыть папку настроек" Click="OpenSettingsFolder_Click" HorizontalAlignment="Left" Margin="0,12,0,0"/></StackPanel></Border></StackPanel></Grid>
             </Grid>
             <Border Grid.Row="2" Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,1,1,1" CornerRadius="9" Padding="11,8" Margin="0,14,0,0">
-                <DockPanel><TextBlock Text="●" Foreground="#70C99A" FontSize="10" VerticalAlignment="Center"/><TextBlock x:Name="StatusText" Text="Готово." Foreground="#9AA8BA" FontSize="10" Margin="8,0,0,0" VerticalAlignment="Center"/><TextBlock Text="X-CUSTOMIZER  /  1.1.0" Foreground="#66758A" FontSize="9" DockPanel.Dock="Right" VerticalAlignment="Center"/></DockPanel>
+                <DockPanel><TextBlock Text="●" Foreground="#70C99A" FontSize="10" VerticalAlignment="Center"/><TextBlock x:Name="StatusText" Text="Готово." Foreground="#9AA8BA" FontSize="10" Margin="8,0,0,0" VerticalAlignment="Center"/><TextBlock Text="X-CUSTOMIZER  /  1.2.0" Foreground="#66758A" FontSize="9" DockPanel.Dock="Right" VerticalAlignment="Center"/></DockPanel>
             </Border>
         </Grid>
     </Grid>
