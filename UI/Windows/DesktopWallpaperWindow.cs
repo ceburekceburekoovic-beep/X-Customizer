@@ -37,10 +37,11 @@ public sealed class DesktopWallpaperWindow : Window
         ShowInTaskbar = false;
         ShowActivated = false;
         Topmost = false;
-        Width = SystemParameters.PrimaryScreenWidth;
-        Height = SystemParameters.PrimaryScreenHeight;
-        Left = 0;
-        Top = 0;
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        Left = SystemParameters.VirtualScreenLeft;
+        Top = SystemParameters.VirtualScreenTop;
+        Width = SystemParameters.VirtualScreenWidth;
+        Height = SystemParameters.VirtualScreenHeight;
         Background = Brushes.Black;
         Content = _root;
 
