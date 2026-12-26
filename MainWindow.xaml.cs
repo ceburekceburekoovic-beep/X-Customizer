@@ -71,7 +71,10 @@ public partial class MainWindow : Window
         AdaptiveCheck.IsChecked = _settings.AdaptiveEnabled;
         LearnCheck.IsChecked = _settings.LearnFromChoices;
         AutoApplyCheck.IsChecked = _settings.AutoApplySuggestions;
-        StartupCheck.IsChecked = SafeReadStartup();
+        LearnCheck.IsEnabled = _settings.AdaptiveEnabled;
+        AutoApplyCheck.IsEnabled = _settings.AdaptiveEnabled;
+        MoodRecommendationText.Text = "Последняя рекомендация появится после выбора обоев.";
+        StartupCheck = SafeReadStartup();
         ApplyTheme(_settings.SelectedTheme);
         ReloadWallpaperLibrary();
         UpdateAdaptiveSummary();
@@ -169,6 +172,17 @@ public partial class MainWindow : Window
         try
         {
             _wallpaper.SetWallpaper(item.Path);
+            WallpaperMood mood = WallpaperMoodAnalyzer.Analyze(item.Path);
+            MoodRecommendationText.Text = $"{mood.MoodName} · рекомендуемая тема: {mood.RecommendedTheme} · частицы: {mood.ParticleStyle}.";
+            if (_settings.AdaptiveEnabled && _settings.AutoApplySuggestions)
+            {
+                _settings.SelectedTheme = mood.RecommendedTheme;
+                ThemePreset recommended = ThemeCatalog.All.FirstOrDefault(t => t.Name == mood.RecommendedTheme) ?? ThemeCatalog.All[0];
+                _settings.AccentColor = recommended.Accent;
+                ApplyTheme(recommended.Name);
+                DashboardThemeText.Text = recommended.Name;
+                _adaptive.RecordChoice(_settings, "Тема: " + recommended.Name);
+            }
             if (_settings.ThreeDSceneEnabled)
             {
                 _settings.ThreeDSceneEnabled = false;
@@ -414,7 +428,8 @@ public partial class MainWindow : Window
             SetStatus(error);
         });
         _desktop3DScene.Show();
-        SetStatus($"Запущена настоящая 3D-сцена: {scene}.");
+        if (_desktop3DScene is not null)
+            SetStatus($"Запущена настоящая 3D-сцена: {scene}.");
     }
 
     private void StopDesktop3DScene()
@@ -429,8 +444,10 @@ public partial class MainWindow : Window
     {
         if (_loading) return;
         _settings.AdaptiveEnabled = AdaptiveCheck.IsChecked == true;
+        LearnCheck.IsEnabled = _settings.AdaptiveEnabled;
+        AutoApplyCheck.IsEnabled = _settings.AdaptiveEnabled;
         _settings.LearnFromChoices = LearnCheck.IsChecked == true;
-        _settings.AutoApplySuggestions = AutoApplyCheck.IsChecked == true;
+        _settings.AutoApplySuggestions = _settings.AdaptiveEnabled && AutoApplyCheck.IsChecked == true;
         if (_settings.AutoApplySuggestions)
         {
             _settings.ParticleColor = "Auto";
