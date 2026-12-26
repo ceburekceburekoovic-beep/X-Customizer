@@ -104,7 +104,14 @@ public partial class App : Application
                             throw new InvalidDataException($"Wallpaper has unexpected dimensions: {wallpaper.Path}");
                     }
 
-                    _ = new MainWindow();
+                    var testWindow = new MainWindow();
+                    testWindow.Show();
+                    Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                    if (!testWindow.IsLoaded || !testWindow.IsVisible)
+                        throw new InvalidOperationException("Main window did not finish loading.");
+                    if (testWindow.StartupInitializationFailed)
+                        throw new InvalidOperationException("Main window loaded with initialization errors.");
+                    testWindow.Close();
                     File.WriteAllText(reportPath, "PASS");
                     Shutdown(0);
                 }
