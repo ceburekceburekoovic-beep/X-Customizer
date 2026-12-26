@@ -1,0 +1,16 @@
+{
+  "pack": "X-Customizer Signature Landscapes",
+  "version": "1.0.0",
+  "resolution": "2560x1440",
+  "generatedOnFirstLaunch": true,
+  "scenes": [
+    { "file": "01_Mountain_Dusk.png", "category": "Горы", "description": "Сумеречные горы и тёплый горизонт" },
+    { "file": "02_Aurora_Pines.png", "category": "Лес", "description": "Северное сияние над хвойным лесом" },
+    { "file": "03_Sakura_Night.png", "category": "Весна", "description": "Сакура, луна и вечернее небо" },
+    { "file": "04_Ocean_Horizon.png", "category": "Океан", "description": "Океанский горизонт и отражение света" },
+    { "file": "05_Neon_Rain.png", "category": "Cyberpunk", "description": "Неоновый город под дождём" },
+    { "file": "06_Amber_Valley.png", "category": "Осень", "description": "Янтарная долина и тёмные силуэты" },
+    { "file": "07_Moonlit_Ridge.png", "category": "Горы", "description": "Лунный горный хребет и звёздное небо" },
+    { "file": "08_Cosmic_Bloom.png", "category": "Космос", "description": "Абстрактная космическая туманность" }
+  ]
+}
