@@ -90,8 +90,8 @@ public partial class App : Application
                     }
 
                     var wallpapers = new WallpaperLibrary().GetAll();
-                    if (wallpapers.Count < 8)
-                        throw new InvalidOperationException($"Expected at least 8 bundled wallpapers, found {wallpapers.Count}.");
+                    if (wallpapers.Count < 16)
+                        throw new InvalidOperationException($"Expected at least 16 bundled wallpapers, found {wallpapers.Count}.");
 
                     foreach (var wallpaper in wallpapers)
                     {
@@ -100,8 +100,8 @@ public partial class App : Application
                         bitmap.CacheOption = BitmapCacheOption.OnLoad;
                         bitmap.UriSource = new Uri(wallpaper.Path, UriKind.Absolute);
                         bitmap.EndInit();
-                        if (bitmap.PixelWidth < 1000 || bitmap.PixelHeight < 600)
-                            throw new InvalidDataException($"Wallpaper has unexpected dimensions: {wallpaper.Path}");
+                        if (bitmap.PixelWidth < 2500 || bitmap.PixelHeight < 1400)
+                            throw new InvalidDataException($"Wallpaper must be high resolution (2560x1440): {wallpaper.Path}");
                     }
 
                     var testWindow = new MainWindow();
