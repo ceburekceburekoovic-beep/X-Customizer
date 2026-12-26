@@ -468,6 +468,9 @@ public partial class MainWindow : Window
             _settings.ThreeDSceneEnabled = false;
             SaveSettings();
             SetStatus(error);
+            if (_settings.WallpaperMotionEnabled && !string.IsNullOrWhiteSpace(_settings.LastWallpaperPath)
+                && File.Exists(_settings.LastWallpaperPath))
+                StartDesktopWallpaper(_settings.LastWallpaperPath);
         });
         _desktop3DScene.Show();
         if (_desktop3DScene is not null)
