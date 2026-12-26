@@ -65,6 +65,8 @@ public partial class MainWindow : Window
         UpdateProfileDescription();
         if (Environment.GetCommandLineArgs().Contains("--minimized")) WindowState = WindowState.Minimized;
         _loading = false;
+        if (_settings.DesktopParticlesEnabled) StartDesktopParticles();
+        if (_settings.WallpaperMotionEnabled && !string.IsNullOrWhiteSpace(_settings.LastWallpaperPath) && File.Exists(_settings.LastWallpaperPath)) StartDesktopWallpaper(_settings.LastWallpaperPath);
     }
 
     private bool SafeReadStartup() { try { return _startup.IsEnabled(); } catch { return false; } }
@@ -263,8 +265,8 @@ public partial class MainWindow : Window
             _loading = true; DesktopParticlesCheck.IsChecked = false; _loading = false;
             SaveSettings(); SetStatus(error);
         });
+        SetStatus("Запускаю фоновый слой частиц...");
         _desktopParticles.Show();
-        SetStatus("Фоновый слой частиц запущен за значками рабочего стола.");
     }
 
     private void StopDesktopParticles()
@@ -282,8 +284,8 @@ public partial class MainWindow : Window
             _desktopWallpaper = null;
             SetStatus(error + " Обычные статичные обои Windows сохранены.");
         });
+        SetStatus("Запускаю движение обоев на рабочем столе...");
         _desktopWallpaper.Show();
-        SetStatus("Плавное движение обоев включено на рабочем столе.");
     }
 
     private void StopDesktopWallpaper()
