@@ -12,9 +12,13 @@ const CAMERA_SPEED := 0.72
 var _camera: Camera3D
 var _foliage: Array[Node3D] = []
 var _elapsed := 0.0
+var _scene_name := "Forest Road"
 
 
 func _ready() -> void:
+    var user_args := OS.get_cmdline_user_args()
+    if user_args.size() > 0 and user_args[0] in ["Forest Road", "Aurora Forest", "Moonlit Ridge"]:
+        _scene_name = user_args[0]
     randomize()
     _build_environment()
     _build_ground_and_road()
@@ -45,19 +49,30 @@ func _build_environment() -> void:
     var world := WorldEnvironment.new()
     var environment := Environment.new()
     environment.background_mode = Environment.BG_COLOR
-    environment.background_color = Color(0.43, 0.61, 0.72)
+    match _scene_name:
+        "Aurora Forest":
+            environment.background_color = Color(0.018, 0.055, 0.11)
+            environment.ambient_light_color = Color(0.28, 0.48, 0.60)
+            environment.fog_light_color = Color(0.08, 0.34, 0.38)
+        "Moonlit Ridge":
+            environment.background_color = Color(0.012, 0.022, 0.065)
+            environment.ambient_light_color = Color(0.38, 0.46, 0.66)
+            environment.fog_light_color = Color(0.20, 0.29, 0.48)
+        _:
+            environment.background_color = Color(0.43, 0.61, 0.72)
+            environment.ambient_light_color = Color(0.72, 0.79, 0.86)
+            environment.fog_light_color = Color(0.54, 0.67, 0.73)
     environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-    environment.ambient_light_color = Color(0.72, 0.79, 0.86)
-    environment.ambient_light_energy = 0.55
+    environment.ambient_light_energy = 0.55 if _scene_name == "Forest Road" else 0.42
     environment.fog_enabled = true
-    environment.fog_light_color = Color(0.54, 0.67, 0.73)
     environment.fog_density = 0.006
     world.environment = environment
     add_child(world)
 
     var sun := DirectionalLight3D.new()
     sun.rotation_degrees = Vector3(-43.0, -28.0, 0.0)
-    sun.light_energy = 0.85
+    sun.light_color = Color(0.56, 0.72, 1.0) if _scene_name == "Moonlit Ridge" else Color(0.52, 0.90, 0.82) if _scene_name == "Aurora Forest" else Color(1.0, 0.91, 0.78)
+    sun.light_energy = 0.62 if _scene_name != "Forest Road" else 0.85
     sun.shadow_enabled = false
     add_child(sun)
 
@@ -65,11 +80,13 @@ func _build_environment() -> void:
 func _build_ground_and_road() -> void:
     var ground_mesh := PlaneMesh.new()
     ground_mesh.size = Vector2(180.0, 220.0)
-    _add_mesh(self, ground_mesh, _material(Color(0.12, 0.20, 0.16)), Vector3(0.0, -0.12, -68.0))
+    var ground_color := Color(0.055, 0.10, 0.13) if _scene_name == "Aurora Forest" else Color(0.075, 0.095, 0.15) if _scene_name == "Moonlit Ridge" else Color(0.12, 0.20, 0.16)
+    _add_mesh(self, ground_mesh, _material(ground_color), Vector3(0.0, -0.12, -68.0))
 
     var road_mesh := PlaneMesh.new()
     road_mesh.size = Vector2(7.5, 190.0)
-    _add_mesh(self, road_mesh, _material(Color(0.105, 0.12, 0.14)), Vector3(0.0, 0.015, -70.0))
+    var road_color := Color(0.035, 0.065, 0.085) if _scene_name == "Aurora Forest" else Color(0.055, 0.065, 0.105) if _scene_name == "Moonlit Ridge" else Color(0.105, 0.12, 0.14)
+    _add_mesh(self, road_mesh, _material(road_color), Vector3(0.0, 0.015, -70.0))
 
     var shoulder_mesh := BoxMesh.new()
     shoulder_mesh.size = Vector3(0.18, 0.035, 190.0)
@@ -84,9 +101,9 @@ func _build_ground_and_road() -> void:
 
 
 func _build_mountains() -> void:
-    var rock_a := _material(Color(0.25, 0.34, 0.40))
-    var rock_b := _material(Color(0.32, 0.40, 0.44))
-    var snow := _material(Color(0.72, 0.77, 0.76))
+    var rock_a := _material(Color(0.15, 0.25, 0.34) if _scene_name == "Moonlit Ridge" else Color(0.10, 0.24, 0.28) if _scene_name == "Aurora Forest" else Color(0.25, 0.34, 0.40))
+    var rock_b := _material(Color(0.22, 0.32, 0.48) if _scene_name == "Moonlit Ridge" else Color(0.16, 0.35, 0.36) if _scene_name == "Aurora Forest" else Color(0.32, 0.40, 0.44))
+    var snow := _material(Color(0.54, 0.64, 0.82) if _scene_name == "Moonlit Ridge" else Color(0.45, 0.78, 0.72) if _scene_name == "Aurora Forest" else Color(0.72, 0.77, 0.76))
 
     for index in range(9):
         var side := -1.0 if index % 2 == 0 else 1.0
@@ -130,7 +147,7 @@ func _build_forest() -> void:
         tree.add_child(crown)
         _foliage.append(crown)
 
-        var leaf_material := _material(Color(0.12 + randf() * 0.07, 0.25 + randf() * 0.12, 0.16 + randf() * 0.06))
+        var leaf_material := _material(Color(0.035 + randf() * 0.025, 0.20 + randf() * 0.10, 0.23 + randf() * 0.08) if _scene_name == "Aurora Forest" else Color(0.045 + randf() * 0.025, 0.08 + randf() * 0.07, 0.17 + randf() * 0.10) if _scene_name == "Moonlit Ridge" else Color(0.12 + randf() * 0.07, 0.25 + randf() * 0.12, 0.16 + randf() * 0.06))
         for clump in range(3):
             var leaves := SphereMesh.new()
             leaves.radius = randf_range(0.9, 1.35)
