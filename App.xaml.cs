@@ -68,6 +68,7 @@ public partial class App : Application
                         testStore.Save(new XCustomizer.Models.AppSettings
                         {
                             EffectsFpsLimit = 999,
+                            AutoRotateIntervalMinutes = 999,
                             ParticleDensity = 999,
                             ParticleSpeed = 0,
                             ParticleSize = 0,
@@ -77,7 +78,7 @@ public partial class App : Application
                             PreferenceCounts = new Dictionary<string, int> { ["bad"] = -4, ["valid"] = 3 }
                         });
                         var normalized = testStore.Load();
-                        if (normalized.EffectsFpsLimit != 30 || normalized.ParticleDensity != 100
+                        if (normalized.EffectsFpsLimit != 30 || normalized.AutoRotateIntervalMinutes != 30 || normalized.ParticleDensity != 100
                             || normalized.ParticleSpeed != 1 || normalized.ParticleSize != 10
                             || normalized.WallpaperMotionStrength != 0 || normalized.WallpaperMotionSpeed != 100
                             || normalized.ParticleColor != "Auto"
