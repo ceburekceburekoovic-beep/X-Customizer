@@ -49,6 +49,7 @@ public partial class App : Application
 
             if (e.Args.Contains("--self-test", StringComparer.OrdinalIgnoreCase))
             {
+                string reportPath = Path.Combine(AppContext.BaseDirectory, "self-test-result.txt");
                 try
                 {
                     var wallpapers = new WallpaperLibrary().GetAll();
@@ -67,11 +68,13 @@ public partial class App : Application
                     }
 
                     _ = new MainWindow();
+                    File.WriteAllText(reportPath, "PASS");
                     Shutdown(0);
                 }
                 catch (Exception ex)
                 {
                     StartupDiagnostics.Write("Automated self-test", ex);
+                    File.WriteAllText(reportPath, ex.ToString());
                     Shutdown(1);
                 }
                 return;
