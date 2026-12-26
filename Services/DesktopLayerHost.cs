@@ -106,7 +106,7 @@ internal static class DesktopLayerHost
         GetClassName(foreground, className, className.Capacity);
         string shellClass = className.ToString();
         if (shellClass is "Progman" or "WorkerW" or "Shell_TrayWnd"
-            or "Shell_SecondaryTrayWnd" or "CabinetWClass" or "ExploreWClass")
+            or "Shell_SecondaryTrayWnd" or "SHELLDLL_DefView" or "CabinetWClass" or "ExploreWClass")
             return false;
 
         if (!GetWindowRect(foreground, out Rect rect)) return false;
