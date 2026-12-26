@@ -17,14 +17,16 @@ public sealed class DesktopWallpaperWindow : Window
     private readonly DispatcherTimer _timer;
     private readonly int _strength;
     private readonly int _speed;
+    private readonly bool _pauseInFullscreen;
     private double _time;
 
     public event Action<string>? HostingFailed;
 
-    public DesktopWallpaperWindow(string imagePath, int strength, int speed)
+    public DesktopWallpaperWindow(string imagePath, int strength, int speed, bool pauseInFullscreen)
     {
         _strength = Math.Clamp(strength, 0, 100);
         _speed = Math.Clamp(speed, 1, 100);
+        _pauseInFullscreen = pauseInFullscreen;
         Title = "X-Customizer Desktop Wallpaper";
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
@@ -81,6 +83,7 @@ public sealed class DesktopWallpaperWindow : Window
 
     private void Animate()
     {
+        if (_pauseInFullscreen && DesktopLayerHost.IsFullscreenForeground()) return;
         _time += 0.0007 * _speed;
         double amount = _strength / 100.0;
         _translate.X = Math.Sin(_time) * 18.0 * amount;
