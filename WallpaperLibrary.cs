@@ -62,15 +62,15 @@ public sealed class WallpaperLibrary
     private static string GuessCategory(string fileName)
     {
         string n = fileName.ToLowerInvariant();
-        if (new[] { "winter", "snow", "зим", "снег" }.Any(token => n.Contains(token, StringComparison.Ordinal))) return "Зима";
-        if (new[] { "autumn", "fall", "осень", "лист" }.Any(token => n.Contains(token, StringComparison.Ordinal))) return "Осень";
+        if (new[] { "winter", "snow", "aurora", "зим", "снег" }.Any(token => n.Contains(token, StringComparison.Ordinal))) return "Зима";
+        if (new[] { "autumn", "fall", "amber", "осень", "лист" }.Any(token => n.Contains(token, StringComparison.Ordinal))) return "Осень";
         if (new[] { "spring", "sakura", "весн", "сакур" }.Any(token => n.Contains(token, StringComparison.Ordinal))) return "Весна";
         if (new[] { "summer", "лето", "beach", "море" }.Any(token => n.Contains(token, StringComparison.Ordinal))) return "Лето и природа";
-        if (new[] { "space", "космос", "planet", "star" }.Any(token => n.Contains(token, StringComparison.Ordinal))) return "Космос";
+        if (new[] { "space", "cosmic", "космос", "planet", "star" }.Any(token => n.Contains(token, StringComparison.Ordinal))) return "Космос";
         if (new[] { "cyber", "neon", "кибер" }.Any(token => n.Contains(token, StringComparison.Ordinal))) return "Cyberpunk";
-        if (new[] { "mountain", "горы", "peak" }.Any(token => n.Contains(token, StringComparison.Ordinal))) return "Горы";
+        if (new[] { "mountain", "moonlit", "горы", "peak" }.Any(token => n.Contains(token, StringComparison.Ordinal))) return "Горы";
         if (new[] { "ocean", "море", "tide" }.Any(token => n.Contains(token, StringComparison.Ordinal))) return "Океан";
-        if (new[] { "forest", "лес", "emerald" }.Any(token => n.Contains(token, StringComparison.Ordinal))) return "Лес";
+        if (new[] { "forest", "pine", "лес", "emerald" }.Any(token => n.Contains(token, StringComparison.Ordinal))) return "Лес";
         if (new[] { "minimal", "минимал" }.Any(token => n.Contains(token, StringComparison.Ordinal))) return "Минимализм";
         if (new[] { "fantasy", "фэнтези" }.Any(token => n.Contains(token, StringComparison.Ordinal))) return "Dark Fantasy";
         if (new[] { "abstract", "абстракт" }.Any(token => n.Contains(token, StringComparison.Ordinal))) return "Абстракция";
