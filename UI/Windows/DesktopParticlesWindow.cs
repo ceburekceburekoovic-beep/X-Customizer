@@ -48,8 +48,11 @@ public sealed class DesktopParticlesWindow : Window
         ShowInTaskbar = false;
         ShowActivated = false;
         Topmost = false;
-        Width = SystemParameters.PrimaryScreenWidth;
-        Height = SystemParameters.PrimaryScreenHeight;
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        Left = SystemParameters.VirtualScreenLeft;
+        Top = SystemParameters.VirtualScreenTop;
+        Width = SystemParameters.VirtualScreenWidth;
+        Height = SystemParameters.VirtualScreenHeight;
         Background = Brushes.Transparent;
         AllowsTransparency = true;
         Content = _canvas;
