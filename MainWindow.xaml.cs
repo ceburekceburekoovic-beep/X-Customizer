@@ -518,9 +518,14 @@ public partial class MainWindow : Window
             _settings.ThreeDSceneEnabled = false;
             StopDesktop3DScene();
         }
-        if (_desktopWallpaper is not null && string.Equals(_desktopWallpaperPath, path, StringComparison.OrdinalIgnoreCase))
+        if (_desktopWallpaper is not null)
         {
             _desktopWallpaper.UpdateSettings(_settings.WallpaperMotionStrength, _settings.WallpaperMotionSpeed, _settings.PauseEffectsInFullscreen);
+            if (!string.Equals(_desktopWallpaperPath, path, StringComparison.OrdinalIgnoreCase))
+            {
+                _desktopWallpaper.ChangeWallpaper(path);
+                _desktopWallpaperPath = path;
+            }
             return;
         }
 
