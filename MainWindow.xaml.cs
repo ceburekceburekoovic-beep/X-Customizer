@@ -321,6 +321,9 @@ public partial class MainWindow : Window
         MotionSpeedSlider.Value = _settings.WallpaperMotionSpeed;
         _desktopParticles?.UpdateSettings(_settings.ParticleDensity, _settings.EffectsFpsLimit, _settings.ParticleSpeed, _settings.ParticleSize, _settings.ParticleColor, _settings.PauseEffectsInFullscreen, _settings.LastWallpaperPath, _settings.ParticleStyle);
         _desktopWallpaper?.UpdateSettings(_settings.WallpaperMotionStrength, _settings.WallpaperMotionSpeed, _settings.PauseEffectsInFullscreen);
+        if (!_settings.ThreeDSceneEnabled && _desktopWallpaper is null && _settings.WallpaperMotionEnabled
+            && !string.IsNullOrWhiteSpace(_settings.LastWallpaperPath) && File.Exists(_settings.LastWallpaperPath))
+            StartDesktopWallpaper(_settings.LastWallpaperPath);
     }
     private void UpdateProfileDescription()
     {
