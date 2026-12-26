@@ -108,7 +108,7 @@ public sealed class DesktopParticlesWindow : Window
         if (!IsLoaded) return;
         _canvas.Children.Clear();
         _particles.Clear();
-        int count = (int)Math.Round(_density * 0.62);
+        int count = (int)Math.Round(_density * 1.15);
         if (count == 0) return;
 
         double width = Math.Max(1, ActualWidth), height = Math.Max(1, ActualHeight);
