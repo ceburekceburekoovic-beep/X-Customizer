@@ -2,6 +2,7 @@ using System;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Media.Animation;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using XCustomizer.Services;
@@ -12,6 +13,8 @@ namespace XCustomizer;
 public sealed class DesktopWallpaperWindow : Window
 {
     private readonly Image _image = new();
+    private readonly Image _transitionImage = new();
+    private readonly Grid _root = new();
     private readonly ScaleTransform _scale = new(1.08, 1.08);
     private readonly TranslateTransform _translate = new();
     private readonly DispatcherTimer _timer;
@@ -38,15 +41,21 @@ public sealed class DesktopWallpaperWindow : Window
         Left = 0;
         Top = 0;
         Background = Brushes.Black;
-        Content = _image;
+        Content = _root;
 
         var transforms = new TransformGroup();
         transforms.Children.Add(_scale);
         transforms.Children.Add(_translate);
         _image.RenderTransform = transforms;
+        _transitionImage.RenderTransform = transforms;
         _image.RenderTransformOrigin = new Point(0.5, 0.5);
+        _transitionImage.RenderTransformOrigin = new Point(0.5, 0.5);
         _image.Stretch = Stretch.UniformToFill;
+        _transitionImage.Stretch = Stretch.UniformToFill;
         _image.Source = LoadBitmap(imagePath);
+        _transitionImage.Opacity = 0;
+        _root.Children.Add(_image);
+        _root.Children.Add(_transitionImage);
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(33) };
         _timer.Tick += (_, _) => Animate();
@@ -61,6 +70,30 @@ public sealed class DesktopWallpaperWindow : Window
             }
         };
         SizeChanged += (_, _) => UpdateImageSize();
+    }
+
+    public void ChangeWallpaper(string imagePath)
+    {
+        if (string.IsNullOrWhiteSpace(imagePath) || !System.IO.File.Exists(imagePath))
+            throw new FileNotFoundException("Файл новых обоев не найден.", imagePath);
+
+        BitmapImage next = LoadBitmap(imagePath);
+        _transitionImage.BeginAnimation(OpacityProperty, null);
+        _transitionImage.Source = next;
+        _transitionImage.Opacity = 0;
+        var fade = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(900))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut },
+            FillBehavior = FillBehavior.HoldEnd
+        };
+        fade.Completed += (_, _) =>
+        {
+            _image.Source = next;
+            _transitionImage.Source = null;
+            _transitionImage.BeginAnimation(OpacityProperty, null);
+            _transitionImage.Opacity = 0;
+        };
+        _transitionImage.BeginAnimation(OpacityProperty, fade);
     }
 
     public void UpdateSettings(int strength, int speed, bool pauseInFullscreen)
@@ -86,6 +119,8 @@ public sealed class DesktopWallpaperWindow : Window
     {
         _image.Width = Math.Max(1, ActualWidth);
         _image.Height = Math.Max(1, ActualHeight);
+        _transitionImage.Width = _image.Width;
+        _transitionImage.Height = _image.Height;
     }
 
     private void Animate()
