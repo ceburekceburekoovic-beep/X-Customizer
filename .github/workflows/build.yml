@@ -2,9 +2,9 @@ name: Build
 
 on:
   push:
-    branches: [alpha-0.5.0, alpha-0.6.0, 1.0.0, 1.0.1]
+    branches: [alpha-0.5.0, alpha-0.6.0, 1.0.0, 1.0.1, 1.0.2]
   pull_request:
-    branches: [alpha-0.5.0, 1.0.0, 1.0.1]
+    branches: [alpha-0.5.0, 1.0.0, 1.0.1, 1.0.2]
   workflow_dispatch:
 
 jobs:
@@ -20,16 +20,34 @@ jobs:
         run: dotnet restore X-Customizer.csproj
       - name: Build Release
         run: dotnet build X-Customizer.csproj -c Release --no-restore
-      - name: Publish standalone Windows app
-        run: dotnet publish X-Customizer.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+      - name: Publish Windows app
+        run: dotnet publish X-Customizer.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -o publish
       - name: Generate bundled wallpaper pack
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path publish/Assets/Wallpapers | Out-Null
           ./publish/X-Customizer.exe --generate-wallpaper-pack
-      - name: Upload standalone app
+      - name: Add launcher and Russian instructions
+        shell: pwsh
+        run: |
+          Copy-Item Launch-X-Customizer.bat publish/Launch-X-Customizer.bat -Force
+          Copy-Item START_HERE_RU.txt publish/START_HERE_RU.txt -Force
+          if (-not (Test-Path publish/Launch-X-Customizer.bat)) { throw "Launcher was not published." }
+          if (-not (Test-Path publish/START_HERE_RU.txt)) { throw "Russian start guide was not published." }
+      - name: Smoke test app startup and bundled wallpapers
+        shell: pwsh
+        run: |
+          ./publish/X-Customizer.exe --self-test
+          if ($LASTEXITCODE -ne 0) { throw "X-Customizer self-test failed with exit code $LASTEXITCODE." }
+      - name: Enforce package size limit
+        shell: pwsh
+        run: |
+          $bytes = (Get-ChildItem publish -Recurse -File | Measure-Object -Property Length -Sum).Sum
+          Write-Host "Published payload: $bytes bytes"
+          if ($bytes -gt 5MB) { throw "Published payload exceeds the 5 MB limit." }
+      - name: Upload Windows app
         uses: actions/upload-artifact@v4
         with:
-          name: X-Customizer-1.0.1-win-x64
+          name: X-Customizer-1.0.2-win-x64
           path: publish/**
           if-no-files-found: error
