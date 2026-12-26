@@ -1,22 +1,22 @@
-# X-Customizer roadmap
+# Дорожная карта X-Customizer
 
-## Alpha 0.5.0
-- [x] WPF interface and navigation
-- [x] Wallpaper library, import and apply
-- [x] Six color themes and four presets
-- [x] Local settings and preference counters
-- [x] Current-user startup toggle
-- [x] Separate app dock
-- [x] Particle preview window
-- [x] Wallpaper motion preview window
+## Alpha 0.6.0 — текущая ветка
+- [x] Обновить визуальную структуру главного окна.
+- [x] Разделить WPF-приложение, ресурсы, документацию и 3D-движок по папкам.
+- [x] Создать первый процедурный 3D-прототип: горы, лесная дорога, движение камеры, анимация крон.
+- [x] Проверить сборку WPF через Windows CI.
+- [ ] Подключить Godot-рендерер к окну приложения.
+- [ ] Встроить рендерер в слой рабочего стола за иконками.
+- [ ] Реализовать запуск/остановку фоновых сцен и паузу в полноэкранных приложениях.
+- [ ] Добавить отдельные настройки качества для слабых видеокарт.
+- [ ] Перенести частицы из окна предпросмотра в управляемый фоновый слой.
+- [ ] Проверить производительность на целевом ПК.
 
-## Next milestones
-1. Theme-pack editor with import/export.
-2. Desktop effects layer with safe pause and FPS limits.
-3. Dock customization: shortcuts, position, size and auto-hide.
-4. Reversible Windows appearance settings with backups and restore.
-5. Local Adaptive Engine recommendations with explicit approval.
-6. Performance monitoring and safe optimization.
-7. Installer, updater, diagnostics and hardware testing.
+## Следующие этапы
+- Добавить оптимизированные GLB-модели деревьев, скал и окружения.
+- Создать несколько готовых 3D-сцен и редактор маршрута камеры.
+- Добавить импорт пользовательских сцен и резервное копирование настроек.
+- Продолжить оформление окон и системных элементов с безопасным откатом.
 
-Live desktop effects, taskbar replacement and full shell replacement are not part of this alpha.
+## Принцип разработки
+Не считать предпросмотр готовой функцией рабочего стола. Каждая функция должна иметь рабочее применение, понятный статус и безопасное выключение.
