@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-title X-Customizer 1.0.1
+title X-Customizer 1.0.2
 
 where dotnet >nul 2>nul
 if errorlevel 1 (
