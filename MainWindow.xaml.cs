@@ -141,6 +141,14 @@ public partial class MainWindow : Window
 
     private void QueueDesktopLayerRecovery(string reason)
     {
+        // SystemEvents callbacks may arrive on a worker thread; all WPF state
+        // and window operations must be marshalled to the UI dispatcher first.
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.BeginInvoke(() => QueueDesktopLayerRecovery(reason),
+                System.Windows.Threading.DispatcherPriority.Normal);
+            return;
+        }
         if (_desktopRecoveryQueued || !IsLoaded) return;
         _desktopRecoveryQueued = true;
         Dispatcher.BeginInvoke(() =>
