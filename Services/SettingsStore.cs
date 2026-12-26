@@ -59,6 +59,11 @@ public sealed class SettingsStore
             15 or 30 or 45 or 60 => settings.EffectsFpsLimit,
             _ => 30
         };
+        settings.AutoRotateIntervalMinutes = settings.AutoRotateIntervalMinutes switch
+        {
+            5 or 10 or 15 or 30 or 60 or 120 or 240 => settings.AutoRotateIntervalMinutes,
+            _ => 30
+        };
         settings.ParticleDensity = Math.Clamp(settings.ParticleDensity, 0, 100);
         settings.ParticleSpeed = Math.Clamp(settings.ParticleSpeed, 1, 100);
         settings.ParticleSize = Math.Clamp(settings.ParticleSize, 10, 100);
