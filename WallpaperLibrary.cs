@@ -13,8 +13,9 @@ public sealed class WallpaperLibrary
 
     public IReadOnlyList<WallpaperEntry> GetAll()
     {
-        SeedBuiltInWallpapers();
         Directory.CreateDirectory(LibraryDirectory);
+        SeedBuiltInWallpapers();
+        BuiltInWallpaperGenerator.EnsureGenerated(LibraryDirectory);
         return Directory.EnumerateFiles(LibraryDirectory)
             .Where(p => Extensions.Contains(Path.GetExtension(p), StringComparer.OrdinalIgnoreCase))
             .OrderBy(Path.GetFileName, StringComparer.CurrentCultureIgnoreCase)
