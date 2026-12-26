@@ -69,6 +69,8 @@ public sealed class SettingsStore
             settings.ParticleColor = "Auto";
         if (settings.ParticleStyle is not ("Auto" or "Dust" or "Snow" or "Embers" or "Fireflies" or "Aurora"))
             settings.ParticleStyle = "Auto";
+        if (settings.ThreeDSceneName is not ("Forest Road" or "Aurora Forest" or "Moonlit Ridge"))
+            settings.ThreeDSceneName = "Forest Road";
 
         settings.PreferenceCounts ??= new Dictionary<string, int>();
         settings.PreferenceCounts = settings.PreferenceCounts
