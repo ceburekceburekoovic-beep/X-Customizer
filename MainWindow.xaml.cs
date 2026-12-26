@@ -38,6 +38,8 @@ public partial class MainWindow : Window
     private void Window_Loaded(object sender, RoutedEventArgs e)
     {
         _loading = true;
+        try
+        {
         _settings = _store.Load();
         DashboardProfileText.Text = _settings.SelectedProfile;
         DashboardThemeText.Text = _settings.SelectedTheme;
@@ -67,6 +69,14 @@ public partial class MainWindow : Window
         _loading = false;
         if (_settings.DesktopParticlesEnabled) StartDesktopParticles();
         if (_settings.WallpaperMotionEnabled && !string.IsNullOrWhiteSpace(_settings.LastWallpaperPath) && File.Exists(_settings.LastWallpaperPath)) StartDesktopWallpaper(_settings.LastWallpaperPath);
+        }
+        catch (Exception ex)
+        {
+            _loading = false;
+            StartupDiagnostics.Write("Main window initialization", ex);
+            MessageBox.Show(this, $"Не удалось полностью загрузить настройки. Приложение продолжит работу с ограниченными функциями.\n\n{ex.Message}\n\nОтчёт: {StartupDiagnostics.LogPath}", "Ошибка инициализации", MessageBoxButton.OK, MessageBoxImage.Warning);
+            SetStatus("Ошибка загрузки. Подробности записаны в startup.log.");
+        }
     }
 
     private bool SafeReadStartup() { try { return _startup.IsEnabled(); } catch { return false; } }
