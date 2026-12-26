@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
@@ -7,20 +7,19 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>X-Customizer</AssemblyName>
     <RootNamespace>XCustomizer</RootNamespace>
-    <Version>1.0.1</Version>
+    <Version>1.0.2</Version>
     <Platforms>x64</Platforms>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>
-    <None Update="Launch-X-Customizer.bat" CopyToOutputDirectory="PreserveNewest" />
-    <None Update="START_HERE_RU.txt" CopyToOutputDirectory="PreserveNewest" />
-    <None Update="Assets\Wallpapers\**\*.*" CopyToOutputDirectory="PreserveNewest" />
-    <None Update="Assets\Scenes\**\*.*" CopyToOutputDirectory="PreserveNewest" />
-    <None Update="Assets\WallpaperPacks\**\*.*" CopyToOutputDirectory="PreserveNewest" />
-    <None Update="Assets\Wallpapers\**\*.xaml" CopyToOutputDirectory="PreserveNewest" />
-    <None Update="*.jpg" CopyToOutputDirectory="PreserveNewest" />
-    <None Update="*.jpeg" CopyToOutputDirectory="PreserveNewest" />
-    <None Update="*.png" CopyToOutputDirectory="PreserveNewest" />
-    <None Update="Assets\ThemePacks\**\*.*" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Assets\\Wallpapers\\**\\*.*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="Assets\\Scenes\\**\\*.*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="Assets\\WallpaperPacks\\**\\*.*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="*.jpg" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="*.jpeg" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="*.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="Assets\\ThemePacks\\**\\*.*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="Launch-X-Customizer.bat" CopyToOutputDirectory="Always" CopyToPublishDirectory="Always" />
+    <Content Include="START_HERE_RU.txt" CopyToOutputDirectory="Always" CopyToPublishDirectory="Always" />
   </ItemGroup>
 </Project>
