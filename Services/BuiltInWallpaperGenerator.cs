@@ -8,7 +8,7 @@ namespace XCustomizer.Services;
 internal static class BuiltInWallpaperGenerator
 {
     private const int W = 1920, H = 1080;
-    private const int OutputW = 2560, OutputH = 1440;
+    private const int OutputW = 3840, OutputH = 2160;
 
     public static void EnsureGenerated(string folder)
     {
@@ -30,7 +30,15 @@ internal static class BuiltInWallpaperGenerator
             ("13_Jade_Rainforest.jpg", JadeRainforest),
             ("14_Cloud_Citadel.jpg", CloudCitadel),
             ("15_Arctic_Glass.jpg", ArcticGlass),
-            ("16_Moon_Garden.jpg", MoonGarden)
+            ("16_Moon_Garden.jpg", MoonGarden),
+            ("17_Violet_Canyon.jpg", VioletCanyon),
+            ("18_Tropical_Dawn.jpg", TropicalDawn),
+            ("19_Frozen_Lake.jpg", FrozenLake),
+            ("20_Copper_Forest.jpg", CopperForest),
+            ("21_Cloud_Ocean.jpg", CloudOcean),
+            ("22_Crimson_Sky.jpg", CrimsonSky),
+            ("23_Blue_Fjord.jpg", BlueFjord),
+            ("24_Golden_Field.jpg", GoldenField)
         ];
         foreach (var scene in scenes)
         {
@@ -232,5 +240,15 @@ internal static class BuiltInWallpaperGenerator
         for(int i=0;i<1800;i++){double x=r.NextDouble()*W,y=650+r.NextDouble()*420,len=12+r.NextDouble()*110;dc.DrawLine(new Pen(new SolidColorBrush(Color.FromArgb((byte)r.Next(8,38),accent.R,accent.G,accent.B)),1),new Point(x,y),new Point(x+len,y+1));}
         Grain(dc,r,24000,accent);
     }
+
+
+    private static void VioletCanyon(DrawingContext dc, Random r) => Atmosphere(dc,r,Color.FromRgb(17,12,43),Color.FromRgb(89,52,119),Color.FromRgb(231,132,142),Color.FromRgb(188,119,255),7);
+    private static void TropicalDawn(DrawingContext dc, Random r) => Atmosphere(dc,r,Color.FromRgb(8,38,47),Color.FromRgb(31,119,111),Color.FromRgb(244,181,125),Color.FromRgb(75,210,157),4);
+    private static void FrozenLake(DrawingContext dc, Random r) => Atmosphere(dc,r,Color.FromRgb(5,24,51),Color.FromRgb(62,115,153),Color.FromRgb(211,226,229),Color.FromRgb(150,221,255),6);
+    private static void CopperForest(DrawingContext dc, Random r) => Atmosphere(dc,r,Color.FromRgb(43,20,30),Color.FromRgb(150,70,53),Color.FromRgb(244,164,92),Color.FromRgb(231,133,73),1);
+    private static void CloudOcean(DrawingContext dc, Random r) => Atmosphere(dc,r,Color.FromRgb(38,76,116),Color.FromRgb(135,180,197),Color.FromRgb(237,217,190),Color.FromRgb(130,205,224),5);
+    private static void CrimsonSky(DrawingContext dc, Random r) => Atmosphere(dc,r,Color.FromRgb(34,12,39),Color.FromRgb(151,47,72),Color.FromRgb(248,145,98),Color.FromRgb(246,90,116),3);
+    private static void BlueFjord(DrawingContext dc, Random r) => Atmosphere(dc,r,Color.FromRgb(3,19,43),Color.FromRgb(21,83,115),Color.FromRgb(124,179,187),Color.FromRgb(91,197,225),6);
+    private static void GoldenField(DrawingContext dc, Random r) => Atmosphere(dc,r,Color.FromRgb(61,40,47),Color.FromRgb(181,116,75),Color.FromRgb(251,204,127),Color.FromRgb(244,179,89),2);
 
 }
