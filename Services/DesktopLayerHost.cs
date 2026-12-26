@@ -1,0 +1,100 @@
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Interop;
+
+namespace XCustomizer.Services;
+
+/// <summary>Attaches passive WPF layers to the desktop WorkerW behind desktop icons.</summary>
+internal static class DesktopLayerHost
+{
+    private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+    private const int GwlStyle = -16;
+    private const int GwlExStyle = -20;
+    private const long WsChild = 0x40000000L;
+    private const long WsVisible = 0x10000000L;
+    private const long WsExToolWindow = 0x00000080L;
+    private const long WsExNoActivate = 0x08000000L;
+    private const long WsExTransparent = 0x00000020L;
+    private const uint SwpNoActivate = 0x0010;
+    private const uint SwpShowWindow = 0x0040;
+    private const uint WmWorkerw = 0x052C;
+    private const uint SmtoNormal = 0x0000;
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr FindWindow(string? className, string? windowName);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr childAfter, string className, string? windowName);
+
+    [DllImport("user32.dll")]
+    private static extern bool EnumWindows(EnumWindowsProc callback, IntPtr lParam);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam, uint flags, uint timeout, out IntPtr result);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern IntPtr SetParent(IntPtr child, IntPtr newParent);
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW", SetLastError = true)]
+    private static extern IntPtr GetWindowLongPtr(IntPtr hWnd, int index);
+
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)]
+    private static extern IntPtr SetWindowLongPtr(IntPtr hWnd, int index, IntPtr value);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool SetWindowPos(IntPtr hWnd, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
+
+    public static bool Attach(Window window, bool aboveOtherLayers, out string error)
+    {
+        error = string.Empty;
+        IntPtr worker = FindDesktopWorker();
+        if (worker == IntPtr.Zero)
+        {
+            error = "Не найден слой рабочего стола Windows (WorkerW). Перезапусти Проводник Windows и попробуй снова.";
+            return false;
+        }
+
+        IntPtr handle = new WindowInteropHelper(window).Handle;
+        if (handle == IntPtr.Zero)
+        {
+            error = "Не удалось получить окно визуального слоя.";
+            return false;
+        }
+
+        SetParent(handle, worker);
+        SetWindowLongPtr(handle, GwlStyle, new IntPtr(WsChild | WsVisible));
+        long exStyle = GetWindowLongPtr(handle, GwlExStyle).ToInt64();
+        exStyle |= WsExToolWindow | WsExNoActivate | WsExTransparent;
+        SetWindowLongPtr(handle, GwlExStyle, new IntPtr(exStyle));
+
+        int width = Math.Max(1, (int)Math.Ceiling(SystemParameters.PrimaryScreenWidth));
+        int height = Math.Max(1, (int)Math.Ceiling(SystemParameters.PrimaryScreenHeight));
+        IntPtr zOrder = aboveOtherLayers ? IntPtr.Zero : new IntPtr(1);
+        if (!SetWindowPos(handle, zOrder, 0, 0, width, height, SwpNoActivate | SwpShowWindow))
+        {
+            error = $"Windows не смогла разместить визуальный слой (код {Marshal.GetLastWin32Error()}).";
+            return false;
+        }
+
+        return true;
+    }
+
+    private static IntPtr FindDesktopWorker()
+    {
+        IntPtr progman = FindWindow("Progman", null);
+        if (progman != IntPtr.Zero)
+            SendMessageTimeout(progman, WmWorkerw, IntPtr.Zero, IntPtr.Zero, SmtoNormal, 1000, out _);
+
+        IntPtr result = IntPtr.Zero;
+        EnumWindows((top, _) =>
+        {
+            IntPtr shellView = FindWindowEx(top, IntPtr.Zero, "SHELLDLL_DefView", null);
+            if (shellView == IntPtr.Zero) return true;
+            result = FindWindowEx(IntPtr.Zero, top, "WorkerW", null);
+            return false;
+        }, IntPtr.Zero);
+
+        return result;
+    }
+}
