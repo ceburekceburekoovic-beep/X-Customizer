@@ -7,11 +7,13 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>X-Customizer</AssemblyName>
     <RootNamespace>XCustomizer</RootNamespace>
-    <Version>0.5.0</Version>
+    <Version>1.0.0</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>
     <None Update="Assets\Wallpapers\**\*.*" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Assets\Scenes\**\*.*" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Assets\Wallpapers\**\*.xaml" CopyToOutputDirectory="PreserveNewest" />
     <None Update="*.jpg" CopyToOutputDirectory="PreserveNewest" />
     <None Update="*.jpeg" CopyToOutputDirectory="PreserveNewest" />
     <None Update="*.png" CopyToOutputDirectory="PreserveNewest" />
