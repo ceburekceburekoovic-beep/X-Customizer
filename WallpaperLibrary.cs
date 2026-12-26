@@ -44,13 +44,17 @@ public sealed class WallpaperLibrary
     {
         // Built-in images are copied once to the user's library. The user can then
         // manage them exactly like imported images; application updates do not overwrite edits.
-        string bundled = Path.Combine(AppContext.BaseDirectory, "Assets", "Wallpapers");
-        if (!Directory.Exists(bundled)) return;
+        // Accept both Assets/Wallpapers and the flat layout used by GitHub web uploads.
+        string[] candidates = [Path.Combine(AppContext.BaseDirectory, "Assets", "Wallpapers"), AppContext.BaseDirectory];
         Directory.CreateDirectory(LibraryDirectory);
-        foreach (string source in Directory.EnumerateFiles(bundled).Where(p => Extensions.Contains(Path.GetExtension(p), StringComparer.OrdinalIgnoreCase)))
+        foreach (string folder in candidates.Where(Directory.Exists))
         {
-            string destination = Path.Combine(LibraryDirectory, Path.GetFileName(source));
-            if (!File.Exists(destination)) File.Copy(source, destination);
+            foreach (string source in Directory.EnumerateFiles(folder)
+                .Where(p => Extensions.Contains(Path.GetExtension(p), StringComparer.OrdinalIgnoreCase)))
+            {
+                string destination = Path.Combine(LibraryDirectory, Path.GetFileName(source));
+                if (!File.Exists(destination)) File.Copy(source, destination);
+            }
         }
     }
 

@@ -9,10 +9,13 @@
         <SolidColorBrush x:Key="AccentBrush" Color="#E04452"/>
         <SolidColorBrush x:Key="TextBrush" Color="#F1F4F8"/>
         <SolidColorBrush x:Key="MutedBrush" Color="#8D99AA"/>
+        <SolidColorBrush x:Key="SidebarBrush" Color="#0E131C"/>
+        <SolidColorBrush x:Key="BorderBrush" Color="#293447"/>
+        <SolidColorBrush x:Key="CardBrush" Color="#151C28"/>
         <Style TargetType="Button">
-            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
-            <Setter Property="Background" Value="{StaticResource PanelLightBrush}"/>
-            <Setter Property="BorderBrush" Value="#2A3546"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource PanelLightBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="14,10"/>
             <Setter Property="FontSize" Value="13"/>
@@ -28,8 +31,8 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#263246"/>
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="#56647A"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CardBrush}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="Bd" Property="Opacity" Value="0.78"/>
@@ -43,10 +46,10 @@
             </Setter>
         </Style>
         <Style TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
         </Style>
         <Style TargetType="CheckBox">
-            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="Margin" Value="0,8,0,8"/>
         </Style>

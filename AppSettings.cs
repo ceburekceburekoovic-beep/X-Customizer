@@ -13,6 +13,8 @@ public sealed class AppSettings
     public bool AutoApplySuggestions { get; set; }
     public int EffectsFpsLimit { get; set; } = 30;
     public int ParticleDensity { get; set; } = 20;
+    public int WallpaperMotionStrength { get; set; } = 35;
+    public int WallpaperMotionSpeed { get; set; } = 50;
     public bool PauseEffectsInFullscreen { get; set; } = true;
     public Dictionary<string, int> PreferenceCounts { get; set; } = new();
 }

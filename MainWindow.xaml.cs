@@ -50,7 +50,7 @@ public partial class MainWindow : Window
         StartupCheck.IsChecked = SafeReadStartup();
         DockEnabledCheck.IsChecked = _settings.DockEnabled;
         if (_settings.DockEnabled) ShowDock();
-        ApplyAccent(_settings.AccentColor);
+        ApplyTheme(_settings.SelectedTheme);
         ReloadWallpaperLibrary();
         UpdateAdaptiveSummary();
         UpdateProfileDescription();
@@ -131,20 +131,32 @@ public partial class MainWindow : Window
         if (theme is null) return;
         _settings.SelectedTheme = theme.Name;
         _settings.AccentColor = theme.Accent;
-        ApplyAccent(theme.Accent);
+        ApplyTheme(theme.Name);
         _adaptive.RecordChoice(_settings, "Тема: " + theme.Name);
         SaveSettings();
         DashboardThemeText.Text = theme.Name;
         SetStatus($"Тема {theme.Name} применена к интерфейсу X-Customizer.");
     }
-    private void ApplyAccent(string hex)
+    private void ApplyTheme(string name)
     {
-        try
-        {
-            var color = (Color)ColorConverter.ConvertFromString(hex);
-            Application.Current.Resources["AccentBrush"] = new SolidColorBrush(color);
-        }
-        catch { Application.Current.Resources["AccentBrush"] = new SolidColorBrush(Color.FromRgb(224, 68, 82)); }
+        ThemePreset theme = ThemeCatalog.All.FirstOrDefault(t => t.Name == name) ?? ThemeCatalog.All[0];
+        var resources = Application.Current.Resources;
+        resources["AccentBrush"] = MakeBrush(theme.Accent);
+        resources["BackgroundBrush"] = MakeBrush(theme.Background);
+        resources["SidebarBrush"] = MakeBrush(theme.Sidebar);
+        resources["PanelBrush"] = MakeBrush(theme.Panel);
+        resources["PanelLightBrush"] = MakeBrush(theme.PanelLight);
+        resources["CardBrush"] = MakeBrush(theme.Card);
+        resources["TextBrush"] = MakeBrush(theme.Text);
+        resources["MutedBrush"] = MakeBrush(theme.Muted);
+        resources["BorderBrush"] = MakeBrush(theme.Border);
+    }
+
+    private static SolidColorBrush MakeBrush(string hex)
+    {
+        var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
+        brush.Freeze();
+        return brush;
     }
     private void ProfileCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -248,6 +260,21 @@ public partial class MainWindow : Window
         var old = _dock; _dock = null;
         old.Close();
     }
+    private void MotionPreview_Click(object sender, RoutedEventArgs e)
+    {
+        if (WallpaperList.SelectedItem is not WallpaperEntry item)
+        {
+            SetStatus("Сначала выбери обои для предпросмотра.");
+            return;
+        }
+        if (!File.Exists(item.Path))
+        {
+            SetStatus("Файл обоев не найден.");
+            return;
+        }
+        new WallpaperMotionPreviewWindow(item.Path, _settings.WallpaperMotionStrength, _settings.WallpaperMotionSpeed).Show();
+    }
+
     private void PreviewEffects_Click(object sender, RoutedEventArgs e)
     {
         if (_particlePreview is { IsVisible: true }) { _particlePreview.Activate(); return; }
