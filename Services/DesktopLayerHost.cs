@@ -42,6 +42,18 @@ internal static class DesktopLayerHost
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)]
     private static extern IntPtr SetWindowLongPtr(IntPtr hWnd, int index, IntPtr value);
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Rect { public int Left, Top, Right, Bottom; }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool GetWindowRect(IntPtr hWnd, out Rect rect);
+
+    [DllImport("user32.dll")]
+    private static extern int GetSystemMetrics(int index);
+
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool SetWindowPos(IntPtr hWnd, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
 
@@ -78,6 +90,15 @@ internal static class DesktopLayerHost
         }
 
         return true;
+    }
+
+    public static bool IsFullscreenForeground()
+    {
+        IntPtr foreground = GetForegroundWindow();
+        if (foreground == IntPtr.Zero || !GetWindowRect(foreground, out Rect rect)) return false;
+        int screenWidth = GetSystemMetrics(0);
+        int screenHeight = GetSystemMetrics(1);
+        return rect.Left <= 0 && rect.Top <= 0 && rect.Right >= screenWidth - 2 && rect.Bottom >= screenHeight - 2;
     }
 
     private static IntPtr FindDesktopWorker()
