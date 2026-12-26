@@ -20,6 +20,7 @@ public sealed class DesktopParticlesWindow : Window
     private int _density, _speed, _size;
     private string _color, _style, _wallpaperPath;
     private bool _pauseInFullscreen;
+    private string _activeStyle = "Dust";
     private double _time;
 
     private sealed class Particle(Shape shape, double x, double y, double vx, double vy, double phase)
@@ -112,6 +113,7 @@ public sealed class DesktopParticlesWindow : Window
 
         double width = Math.Max(1, ActualWidth), height = Math.Max(1, ActualHeight);
         var (accent, style) = ResolveMood();
+        _activeStyle = style;
         for (int i = 0; i < count; i++)
         {
             double scale = _size / 50.0;
@@ -175,7 +177,7 @@ public sealed class DesktopParticlesWindow : Window
             if (p.X < -18) p.X = width + 18;
             else if (p.X > width + 18) p.X = -18;
 
-            if (_style == "Fireflies")
+            if (_activeStyle == "Fireflies")
                 p.Shape.Opacity = .55 + .4 * (0.5 + .5 * Math.Sin(_time + p.Phase));
             Canvas.SetLeft(p.Shape, p.X);
             Canvas.SetTop(p.Shape, p.Y);
