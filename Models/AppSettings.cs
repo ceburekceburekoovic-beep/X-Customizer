@@ -15,11 +15,12 @@ public sealed class AppSettings
     public int ParticleDensity { get; set; } = 20;
     public int ParticleSpeed { get; set; } = 35;
     public int ParticleSize { get; set; } = 45;
-    public string ParticleColor { get; set; } = "Crimson";
+    public string ParticleColor { get; set; } = "Auto";
+    public string ParticleStyle { get; set; } = "Auto";
     public bool DesktopParticlesEnabled { get; set; }
     public bool WallpaperMotionEnabled { get; set; }
-    public int WallpaperMotionStrength { get; set; } = 35;
-    public int WallpaperMotionSpeed { get; set; } = 50;
+    public int WallpaperMotionStrength { get; set; } = 60;
+    public int WallpaperMotionSpeed { get; set; } = 42;
     public bool PauseEffectsInFullscreen { get; set; } = true;
     public Dictionary<string, int> PreferenceCounts { get; set; } = new();
 }
