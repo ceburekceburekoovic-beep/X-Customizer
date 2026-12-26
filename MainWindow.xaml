@@ -1,7 +1,7 @@
 <Window x:Class="XCustomizer.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="X-Customizer 1.0.0" Height="900" Width="1440" MinHeight="760" MinWidth="1120"
+        Title="X-Customizer 1.0.1" Height="900" Width="1440" MinHeight="760" MinWidth="1120"
         WindowStartupLocation="CenterScreen" Background="{DynamicResource BackgroundBrush}"
         Foreground="{DynamicResource TextBrush}" Loaded="Window_Loaded">
     <Window.Resources>
@@ -84,7 +84,7 @@
                         </StackPanel>
                     </StackPanel>
                     <Border Background="{DynamicResource PanelLightBrush}" CornerRadius="7" Padding="9,6" Margin="0,18,0,24">
-                        <TextBlock Text="VERSION 1.0.0  ·  FIRST MAJOR RELEASE" FontSize="9" Foreground="#B6C2D3" HorizontalAlignment="Center"/>
+                        <TextBlock Text="VERSION 1.0.1  ·  UPDATE" FontSize="9" Foreground="#B6C2D3" HorizontalAlignment="Center"/>
                     </Border>
                     <TextBlock Text="WORKSPACE" FontSize="9" Foreground="#68788E" FontWeight="Bold" Margin="5,0,0,8"/>
                     <Button Style="{StaticResource NavButton}" Content="⌂    Обзор" Tag="Dashboard" Click="Nav_Click"/>
@@ -114,7 +114,7 @@
                 <Border HorizontalAlignment="Right" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="9" Padding="12,8">
                     <StackPanel Orientation="Horizontal">
                         <Ellipse Width="7" Height="7" Fill="#E3A65D" VerticalAlignment="Center"/>
-                        <TextBlock Text="  ALPHA · локальный режим" FontSize="10" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"/>
+                        <TextBlock Text="  RELEASE · локальный режим" FontSize="10" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Border>
             </Grid>
@@ -143,16 +143,16 @@
                             <Border Style="{StaticResource Card}" Margin="8,0,0,0"><StackPanel><TextBlock Text="ИЗОБРАЖЕНИЯ" FontSize="9" Foreground="{DynamicResource MutedBrush}"/><TextBlock x:Name="DashboardWallpaperCount" Text="0" FontSize="21" FontWeight="SemiBold" Margin="0,8,0,0"/></StackPanel></Border>
                         </UniformGrid>
                         <Border Style="{StaticResource Card}" Margin="0,0,0,12">
-                            <StackPanel><TextBlock Text="3D Wallpaper Engine" FontSize="17" FontWeight="SemiBold"/><TextBlock Text="Отдельный движок для объёмных сцен: лесная дорога, горы, ветер и плавное движение камеры. Сейчас это отдельный прототип — он ещё не подключён к рабочему столу Windows." Style="{StaticResource Subtle}" Margin="0,7,0,0"/></StackPanel>
+                            <StackPanel><TextBlock Text="3D Wallpaper Engine" FontSize="17" FontWeight="SemiBold"/><TextBlock Text="Сейчас доступны 2D-движение камеры по обоям и слой частиц за значками. Полноценный 3D-движок пока остаётся отдельным прототипом." Style="{StaticResource Subtle}" Margin="0,7,0,0"/></StackPanel>
                         </Border>
                         <Border Style="{StaticResource Card}">
-                            <StackPanel><TextBlock Text="Состояние проекта" FontSize="16" FontWeight="SemiBold"/><TextBlock Text="Библиотека изображений, темы, профили, автозапуск, док-панель и локальные настройки уже присутствуют. Фоновые 3D-сцены и системный слой эффектов разрабатываются отдельно, чтобы не выдавать предпросмотр за готовую функцию." Style="{StaticResource Subtle}" Margin="0,7,0,0"/></StackPanel>
+                            <StackPanel><TextBlock Text="Состояние проекта" FontSize="16" FontWeight="SemiBold"/><TextBlock Text="Настройки сохраняются локально. Эффекты можно отключить в любой момент; профили меняют нагрузку, а статичные обои Windows остаются резервным вариантом." Style="{StaticResource Subtle}" Margin="0,7,0,0"/></StackPanel>
                         </Border>
                     </StackPanel></ScrollViewer>
                 </Grid>
                 <Grid x:Name="WallpapersPage" Visibility="Collapsed">
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                    <StackPanel><TextBlock Text="Обои и библиотека" Style="{StaticResource SectionTitle}"/><TextBlock Text="Локальные изображения и будущие интерактивные 3D-сцены." Style="{StaticResource Subtle}" Margin="0,6,0,18"/></StackPanel>
+                    <StackPanel><TextBlock Text="Обои и библиотека" Style="{StaticResource SectionTitle}"/><TextBlock Text="Локальные изображения, эффекты рабочего стола и движение обоев." Style="{StaticResource Subtle}" Margin="0,6,0,18"/></StackPanel>
                     <DockPanel Grid.Row="1" Margin="0,0,0,12"><Button DockPanel.Dock="Right" Content="＋ Импортировать" Click="ImportWallpaper_Click" Background="{DynamicResource AccentBrush}" BorderBrush="{DynamicResource AccentBrush}" Foreground="White"/><ComboBox x:Name="CategoryFilter" Width="220" HorizontalAlignment="Left" SelectionChanged="CategoryFilter_Changed"><ComboBoxItem Content="Все категории" IsSelected="True"/><ComboBoxItem Content="Зима"/><ComboBoxItem Content="Весна"/><ComboBoxItem Content="Лето и природа"/><ComboBoxItem Content="Осень"/><ComboBoxItem Content="Космос"/><ComboBoxItem Content="Cyberpunk"/><ComboBoxItem Content="Горы"/><ComboBoxItem Content="Океан"/><ComboBoxItem Content="Лес"/><ComboBoxItem Content="Минимализм"/><ComboBoxItem Content="Dark Fantasy"/><ComboBoxItem Content="Абстракция"/><ComboBoxItem Content="Без категории"/></ComboBox></DockPanel>
                     <Border Grid.Row="2" Style="{StaticResource Card}" Padding="12">
                         <ListBox x:Name="WallpaperList" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource TextBrush}" SelectionChanged="WallpaperList_SelectionChanged">
@@ -172,7 +172,7 @@
                 <Grid x:Name="SettingsPage" Visibility="Collapsed"><StackPanel><TextBlock Text="Настройки" Style="{StaticResource SectionTitle}"/><Border Style="{StaticResource Card}" Margin="0,22,0,0"><StackPanel><TextBlock Text="Запуск и данные" FontSize="18" FontWeight="SemiBold"/><CheckBox x:Name="StartupCheck" Content="Запускать X-Customizer вместе с Windows" Checked="StartupSetting_Changed" Unchecked="StartupSetting_Changed"/><Button Content="Открыть папку настроек" Click="OpenSettingsFolder_Click" HorizontalAlignment="Left" Margin="0,12,0,0"/></StackPanel></Border></StackPanel></Grid>
             </Grid>
             <Border Grid.Row="2" Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,1,1,1" CornerRadius="9" Padding="11,8" Margin="0,14,0,0">
-                <DockPanel><TextBlock Text="●" Foreground="#70C99A" FontSize="10" VerticalAlignment="Center"/><TextBlock x:Name="StatusText" Text="Готово." Foreground="#9AA8BA" FontSize="10" Margin="8,0,0,0" VerticalAlignment="Center"/><TextBlock Text="X-CUSTOMIZER  /  ALPHA" Foreground="#66758A" FontSize="9" DockPanel.Dock="Right" VerticalAlignment="Center"/></DockPanel>
+                <DockPanel><TextBlock Text="●" Foreground="#70C99A" FontSize="10" VerticalAlignment="Center"/><TextBlock x:Name="StatusText" Text="Готово." Foreground="#9AA8BA" FontSize="10" Margin="8,0,0,0" VerticalAlignment="Center"/><TextBlock Text="X-CUSTOMIZER  /  1.0.1" Foreground="#66758A" FontSize="9" DockPanel.Dock="Right" VerticalAlignment="Center"/></DockPanel>
             </Border>
         </Grid>
     </Grid>
