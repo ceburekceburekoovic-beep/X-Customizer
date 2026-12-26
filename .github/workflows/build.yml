@@ -37,8 +37,13 @@ jobs:
       - name: Smoke test app startup and bundled wallpapers
         shell: pwsh
         run: |
-          ./publish/X-Customizer.exe --self-test
-          if ($LASTEXITCODE -ne 0) { throw "X-Customizer self-test failed with exit code $LASTEXITCODE." }
+          $process = Start-Process -FilePath (Resolve-Path publish/X-Customizer.exe) -ArgumentList "--self-test" -Wait -PassThru
+          $report = Join-Path (Resolve-Path publish).Path "self-test-result.txt"
+          if (-not (Test-Path $report)) { throw "Self-test did not produce a report. Exit code: $($process.ExitCode)" }
+          $result = Get-Content $report -Raw
+          if ($result -ne "PASS") { throw "Self-test failed: $result" }
+          if ($process.ExitCode -ne 0) { throw "Self-test process exited with code $($process.ExitCode)" }
+          Remove-Item $report -Force
       - name: Enforce package size limit
         shell: pwsh
         run: |
