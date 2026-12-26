@@ -49,6 +49,7 @@ jobs:
         run: |
           $bytes = (Get-ChildItem publish -Recurse -File | Measure-Object -Property Length -Sum).Sum
           Write-Host ("Published payload: {0:N0} bytes ({1:N2} MB)" -f $bytes, ($bytes / 1MB))
+          if ($bytes -lt 20MB) { throw "Release package must contain at least 20 MB of real app content and bundled assets." }
       - name: Upload Windows app
         uses: actions/upload-artifact@v4
         with:
