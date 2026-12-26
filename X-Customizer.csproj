@@ -8,6 +8,7 @@
     <AssemblyName>X-Customizer</AssemblyName>
     <RootNamespace>XCustomizer</RootNamespace>
     <Version>1.0.1</Version>
+    <Platforms>x64</Platforms>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>
