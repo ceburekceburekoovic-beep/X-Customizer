@@ -37,6 +37,12 @@ internal static class DesktopLayerHost
     [DllImport("user32.dll", SetLastError = true)]
     private static extern IntPtr SetParent(IntPtr child, IntPtr newParent);
 
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetParent(IntPtr child);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsWindow(IntPtr hWnd);
+
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW", SetLastError = true)]
     private static extern IntPtr GetWindowLongPtr(IntPtr hWnd, int index);
 
@@ -79,21 +85,54 @@ internal static class DesktopLayerHost
         }
 
         SetParent(handle, worker);
+        if (GetParent(handle) != worker)
+        {
+            error = $"Windows не удалось прикрепить слой к рабочему столу (код {Marshal.GetLastWin32Error()}).";
+            return false;
+        }
         SetWindowLongPtr(handle, GwlStyle, new IntPtr(WsChild | WsVisible));
         long exStyle = GetWindowLongPtr(handle, GwlExStyle).ToInt64();
         exStyle |= WsExToolWindow | WsExNoActivate | WsExTransparent;
         SetWindowLongPtr(handle, GwlExStyle, new IntPtr(exStyle));
 
-        int width = Math.Max(1, (int)Math.Ceiling(SystemParameters.PrimaryScreenWidth));
-        int height = Math.Max(1, (int)Math.Ceiling(SystemParameters.PrimaryScreenHeight));
+        // Span the complete virtual desktop, including displays left/above the primary one.
+        int left = GetSystemMetrics(76);   // SM_XVIRTUALSCREEN
+        int top = GetSystemMetrics(77);    // SM_YVIRTUALSCREEN
+        int width = Math.Max(1, GetSystemMetrics(78));  // SM_CXVIRTUALSCREEN
+        int height = Math.Max(1, GetSystemMetrics(79)); // SM_CYVIRTUALSCREEN
         IntPtr zOrder = aboveOtherLayers ? IntPtr.Zero : new IntPtr(1);
-        if (!SetWindowPos(handle, zOrder, 0, 0, width, height, SwpNoActivate | SwpShowWindow | SwpFrameChanged))
+        if (!SetWindowPos(handle, zOrder, left, top, width, height, SwpNoActivate | SwpShowWindow | SwpFrameChanged))
         {
             error = $"Windows не смогла разместить визуальный слой (код {Marshal.GetLastWin32Error()}).";
             return false;
         }
 
         return true;
+    }
+
+    /// <summary>Reattaches an existing layer if Explorer recreated the desktop WorkerW.</summary>
+    public static bool EnsureAttached(Window window, bool aboveOtherLayers, out string error)
+    {
+        IntPtr handle = new WindowInteropHelper(window).Handle;
+        if (handle == IntPtr.Zero || !IsWindow(handle))
+        {
+            error = "Окно визуального слоя больше не существует.";
+            return false;
+        }
+
+        IntPtr parent = GetParent(handle);
+        if (parent != IntPtr.Zero && IsWindow(parent))
+        {
+            var className = new System.Text.StringBuilder(128);
+            GetClassName(parent, className, className.Capacity);
+            if (className.ToString() == "WorkerW")
+            {
+                error = string.Empty;
+                return true;
+            }
+        }
+
+        return Attach(window, aboveOtherLayers, out error);
     }
 
     public static bool IsFullscreenForeground()
