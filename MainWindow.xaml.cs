@@ -150,6 +150,8 @@ public partial class MainWindow : Window
             .Where(w => string.IsNullOrWhiteSpace(query)
                 || w.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase)
                 || w.Category.Contains(query, StringComparison.CurrentCultureIgnoreCase))
+            .Where(w => FavoritesOnlyCheck.IsChecked != true
+                || _settings.FavoriteWallpapers.Contains(Path.GetFullPath(w.Path), StringComparer.OrdinalIgnoreCase))
             .ToList();
         DashboardWallpaperCount.Text = all.Count.ToString();
     }
@@ -165,6 +167,42 @@ public partial class MainWindow : Window
     private void WallpaperList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (WallpaperList.SelectedItem is WallpaperEntry item) WallpaperPathText.Text = item.Path;
+    }
+
+    private void ToggleFavorite_Click(object sender, RoutedEventArgs e)
+    {
+        if (WallpaperList.SelectedItem is not WallpaperEntry item)
+        {
+            SetStatus("Сначала выбери обои.");
+            return;
+        }
+
+        string path = Path.GetFullPath(item.Path);
+        int existing = _settings.FavoriteWallpapers.FindIndex(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase));
+        if (existing >= 0)
+        {
+            _settings.FavoriteWallpapers.RemoveAt(existing);
+            SetStatus($"Убрано из избранного: {item.Name}.");
+        }
+        else
+        {
+            _settings.FavoriteWallpapers.Add(path);
+            SetStatus($"Добавлено в избранное: {item.Name}.");
+        }
+        SaveSettings();
+        ReloadWallpaperLibrary();
+    }
+
+    private void RandomWallpaper_Click(object sender, RoutedEventArgs e)
+    {
+        var choices = WallpaperList.Items.Cast<WallpaperEntry>().ToList();
+        if (choices.Count == 0)
+        {
+            SetStatus("В текущем фильтре нет обоев.");
+            return;
+        }
+        WallpaperList.SelectedItem = choices[Random.Shared.Next(choices.Count)];
+        ApplySelectedWallpaper_Click(sender, e);
     }
     private void ApplySelectedWallpaper_Click(object sender, RoutedEventArgs e)
     {
