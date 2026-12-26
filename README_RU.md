@@ -1,34 +1,34 @@
-# X-Customizer Alpha 0.5.0
+# X-Customizer Alpha 0.6.0
 
-Windows 11 customization app built with WPF and .NET 10. This is an alpha release, not a replacement for the Windows shell.
+X-Customizer — приложение для настройки внешнего вида Windows 11.
 
-## Run
+## Что есть в этой альфе
+- Обновлённый интерфейс с боковой навигацией и карточками.
+- Локальная библиотека статичных обоев.
+- Цветовые темы и профили нагрузки.
+- Отдельная док-панель.
+- Локальные настройки и автозапуск.
+- Экспериментальный проект реального 3D-рендерера на Godot: лесная дорога, горы, покачивание крон и движение камеры.
 
-1. Extract the complete ZIP archive into a normal folder.
-2. Install the **.NET 10 SDK x64**.
-3. Double-click **Start-X-Customizer.bat**.
-4. The first launch restores packages and builds the app. Wait for the app window.
+## Что пока НЕ готово
+- Godot-сцена ещё не встроена в рабочий стол Windows.
+- Частицы пока доступны только в отдельном окне предпросмотра.
+- 3D-прототип пока не является фоновыми обоями и не запускается из основного интерфейса.
+- Часть разделов интерфейса пока содержит заглушки.
 
-The launcher automatically uses the project file in its own folder. Do not run dotnet from the Downloads\Compressed parent folder.
+## Скачать
+Исходники: выбери ветку `alpha-0.6.0` и нажми **Code → Download ZIP**.
 
-If startup fails, the console stays open and displays the error. The launcher files use ASCII-only text to avoid Windows command-prompt encoding problems.
+Готовую сборку Windows можно будет скачать из раздела **Actions → последний успешный Build → Artifacts**, когда workflow завершит публикацию.
 
-## Implemented
-- Built-in wallpaper library, image import and applying a selected wallpaper.
-- Six interface color themes and four performance presets.
-- Separate app dock for launching common Windows applications.
-- Separate particle preview window.
-- Separate wallpaper motion preview window (not animated desktop wallpaper).
-- Local JSON settings and current-user startup option.
+## Сборка из исходников
+Требуется .NET 10 SDK:
+```powershell
+dotnet restore X-Customizer.csproj
+dotnet run --project X-Customizer.csproj
+```
 
-## Not implemented yet
-- Desktop particle overlay or live animated desktop wallpapers.
-- Replacing the Windows taskbar or shell.
-- Full system-window theming.
-- Full theme-pack editor and updater.
+## 3D-прототип
+Открой папку `Engine/Wallpaper3D` в Godot 4.4+ и запусти проект. Подробности — в `Engine/Wallpaper3D/README.md`.
 
-The app does not disable Windows Defender, Windows Update or critical system services.
-
-## Requirements
-- Windows 11 x64.
-- .NET 10 SDK x64 for source launch and builds.
+Настройки приложения хранятся локально. X-Customizer не отключает Defender, Windows Update или случайные системные службы.
