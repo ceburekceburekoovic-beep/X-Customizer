@@ -13,6 +13,7 @@
   <ItemGroup>
     <None Update="Assets\Wallpapers\**\*.*" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Assets\Scenes\**\*.*" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Assets\WallpaperPacks\**\*.*" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Assets\Wallpapers\**\*.xaml" CopyToOutputDirectory="PreserveNewest" />
     <None Update="*.jpg" CopyToOutputDirectory="PreserveNewest" />
     <None Update="*.jpeg" CopyToOutputDirectory="PreserveNewest" />
