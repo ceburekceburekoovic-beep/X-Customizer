@@ -79,7 +79,7 @@
                             <TextBlock Text="X" FontSize="21" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="White"/>
                         </Border>
                         <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="X-CUSTOMIZER" FontSize="16" FontWeight="Bold" LetterSpacing="1"/>
+                            <TextBlock Text="X-CUSTOMIZER" FontSize="16" FontWeight="Bold"/>
                             <TextBlock Text="WINDOWS EXPERIENCE" FontSize="9" Foreground="#77869B" Margin="0,2,0,0"/>
                         </StackPanel>
                     </StackPanel>
