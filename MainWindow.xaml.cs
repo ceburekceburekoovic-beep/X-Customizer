@@ -22,7 +22,7 @@ public partial class MainWindow : Window
     private ParticlePreviewWindow? _particlePreview;
     private DesktopParticlesWindow? _desktopParticles;
     private DesktopWallpaperWindow? _desktopWallpaper;
-    private Desktop3DSceneWindow? _desktop3DScene;
+    private GodotDesktopSceneHost? _desktop3DScene;
     private string? _desktopWallpaperPath;
     public bool StartupInitializationFailed { get; private set; }
     private readonly System.Windows.Threading.DispatcherTimer _saveTimer = new()
@@ -188,7 +188,7 @@ public partial class MainWindow : Window
                 && !DesktopLayerHost.EnsureAttached(_desktopWallpaper, aboveOtherLayers: false, out string wallpaperError))
                 SetStatus("Слой обоев ожидает восстановления: " + wallpaperError);
             if (_desktop3DScene is not null
-                && !DesktopLayerHost.EnsureAttached(_desktop3DScene, aboveOtherLayers: false, out string sceneError))
+                && !_desktop3DScene.EnsureAttached(out string sceneError))
                 SetStatus("3D-слой ожидает восстановления: " + sceneError);
             if (_desktopParticles is not null
                 && !DesktopLayerHost.EnsureAttached(_desktopParticles, aboveOtherLayers: true, out string particlesError))
@@ -576,34 +576,33 @@ public partial class MainWindow : Window
         SetStatus("3D-сцена остановлена.");
     }
 
-    private void StartDesktop3DScene(string scene)
+    private async void StartDesktop3DScene(string scene)
     {
+        StopDesktopWallpaper();
+        StopDesktop3DScene();
+
+        var host = new GodotDesktopSceneHost();
+        _desktop3DScene = host;
+        SetStatus("Запускаю отдельный 3D-движок Godot...");
         try
         {
-            StopDesktopWallpaper();
-            StopDesktop3DScene();
-            _desktop3DScene = new Desktop3DSceneWindow(scene);
-            _desktop3DScene.HostingFailed += error => Dispatcher.Invoke(() =>
+            await host.StartAsync(scene);
+            if (!ReferenceEquals(_desktop3DScene, host))
             {
-                _desktop3DScene = null;
-                _settings.ThreeDSceneEnabled = false;
-                SaveSettings();
-                SetStatus(error);
-                if (_settings.WallpaperMotionEnabled && !string.IsNullOrWhiteSpace(_settings.LastWallpaperPath)
-                    && File.Exists(_settings.LastWallpaperPath))
-                    StartDesktopWallpaper(_settings.LastWallpaperPath);
-            });
-            _desktop3DScene.Show();
-            if (_desktop3DScene is not null)
-                SetStatus($"Запущена настоящая 3D-сцена: {scene}.");
+                host.Dispose();
+                return;
+            }
+            SetStatus($"3D-сцена запущена через Godot: {scene}.");
         }
         catch (Exception ex)
         {
-            _desktop3DScene = null;
+            host.Dispose();
+            if (ReferenceEquals(_desktop3DScene, host))
+                _desktop3DScene = null;
             _settings.ThreeDSceneEnabled = false;
-            StartupDiagnostics.Write("3D desktop scene", ex);
+            StartupDiagnostics.Write("Godot desktop scene", ex);
             SaveSettings();
-            SetStatus("Не удалось запустить 3D-сцену. Подробности записаны в startup.log.");
+            SetStatus("Не удалось запустить 3D-движок. Подробности записаны в startup.log.");
             if (_settings.WallpaperMotionEnabled && !string.IsNullOrWhiteSpace(_settings.LastWallpaperPath)
                 && File.Exists(_settings.LastWallpaperPath))
                 StartDesktopWallpaper(_settings.LastWallpaperPath);
@@ -612,10 +611,9 @@ public partial class MainWindow : Window
 
     private void StopDesktop3DScene()
     {
-        if (_desktop3DScene is null) return;
-        var old = _desktop3DScene;
+        GodotDesktopSceneHost? old = _desktop3DScene;
         _desktop3DScene = null;
-        old.Close();
+        old?.Dispose();
     }
 
     private void AdaptiveSetting_Changed(object sender, RoutedEventArgs e)
