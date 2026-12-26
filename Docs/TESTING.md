@@ -1,4 +1,4 @@
-# План ручного тестирования — X-Customizer 1.2.0
+# План ручного тестирования — X-Customizer 1.3.0
 
 ## Before testing
 - Windows 11 x64.
@@ -22,6 +22,16 @@
 - [ ] Enabling motion creates a subtle camera pan/zoom layer behind desktop icons.
 - [ ] Disabling motion restores the normal Windows wallpaper layer.
 - [ ] Missing or moved image path does not crash the app.
+
+## 3D runtime (Godot)
+- [ ] Запуск каждой из трёх сцен из интерфейса.
+- [ ] 3D-окно отображается на рабочем столе за значками, не поверх окон приложений.
+- [ ] Окно настроек остаётся отзывчивым во время запуска 3D-процесса.
+- [ ] Остановка сцены завершает дочерний Godot-процесс.
+- [ ] Закрытие X-Customizer не оставляет процесс Godot.
+- [ ] Перезапуск Explorer и смена разрешения не оставляют чёрный прямоугольник или пустой слой.
+- [ ] Проверить поведение при отсутствующем/повреждённом Godot exe: показать ошибку, сохранить обычные обои.
+- [ ] Проверить нагрузку на слабом CPU/iGPU и температуру/шум не использовать как единственный критерий.
 
 ## Desktop particles
 - [ ] Enable/disable particles.
@@ -51,5 +61,5 @@
 - [ ] Disable effects and restart app.
 - [ ] Verify settings and user wallpapers remain in %LOCALAPPDATA%\X-Customizer.
 
-## Known limitation
-The Godot 3D scene is still a separate project and is not yet attached to the Windows desktop layer. Do not mark the 3D wallpaper feature as complete until that integration is tested.
+## Known limitations
+Godot is now launched by the desktop runtime, but WorkerW embedding and actual visible rendering still require manual testing on Windows 10/11. CI headless loading is not a substitute for that test.
