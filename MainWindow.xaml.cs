@@ -33,6 +33,11 @@ public partial class MainWindow : Window
     {
         Interval = TimeSpan.FromSeconds(15)
     };
+    private readonly System.Windows.Threading.DispatcherTimer _desktopRecoveryTimer = new()
+    {
+        Interval = TimeSpan.FromSeconds(10)
+    };
+    private bool _desktopRecoveryQueued;
 
     public MainWindow()
     {
@@ -42,6 +47,11 @@ public partial class MainWindow : Window
         InitializeComponent();
         _saveTimer.Tick += (_, _) => SaveSettingsNow();
         _rotationTimer.Tick += (_, _) => CheckWallpaperRotation();
+        _desktopRecoveryTimer.Tick += (_, _) => CheckDesktopLayerHealth();
+        SystemEvents.DisplaySettingsChanged += SystemEvents_DisplaySettingsChanged;
+        SystemEvents.PowerModeChanged += SystemEvents_PowerModeChanged;
+        SystemEvents.SessionSwitch += SystemEvents_SessionSwitch;
+        _desktopRecoveryTimer.Start();
         _pages["Dashboard"] = DashboardPage; _pages["Wallpapers"] = WallpapersPage;
         _pages["Themes"] = ThemesPage; _pages["Effects"] = EffectsPage;
         _pages["Interface"] = InterfacePage;
@@ -111,6 +121,72 @@ public partial class MainWindow : Window
                 MessageBox.Show(this, $"Не удалось полностью загрузить настройки. Приложение продолжит работу с ограниченными функциями.\n\n{ex.Message}\n\nОтчёт: {StartupDiagnostics.LogPath}", "Ошибка инициализации", MessageBoxButton.OK, MessageBoxImage.Warning);
             SetStatus("Ошибка загрузки. Подробности записаны в startup.log.");
         }
+    }
+
+
+    private void SystemEvents_DisplaySettingsChanged(object? sender, EventArgs e)
+        => QueueDesktopLayerRecovery("изменение конфигурации экранов");
+
+    private void SystemEvents_PowerModeChanged(object? sender, PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == PowerModes.Resume)
+            QueueDesktopLayerRecovery("возобновление работы после сна");
+    }
+
+    private void SystemEvents_SessionSwitch(object? sender, SessionSwitchEventArgs e)
+    {
+        if (e.Reason == SessionSwitchReason.SessionUnlock)
+            QueueDesktopLayerRecovery("разблокировка сеанса");
+    }
+
+    private void QueueDesktopLayerRecovery(string reason)
+    {
+        if (_desktopRecoveryQueued || !IsLoaded) return;
+        _desktopRecoveryQueued = true;
+        Dispatcher.BeginInvoke(() =>
+        {
+            try
+            {
+                if (_settings.ThreeDSceneEnabled)
+                    StartDesktop3DScene(_settings.ThreeDSceneName);
+                else if (_settings.WallpaperMotionEnabled
+                    && !string.IsNullOrWhiteSpace(_settings.LastWallpaperPath)
+                    && File.Exists(_settings.LastWallpaperPath))
+                    StartDesktopWallpaper(_settings.LastWallpaperPath);
+
+                if (_settings.DesktopParticlesEnabled)
+                {
+                    StopDesktopParticles();
+                    StartDesktopParticles();
+                }
+
+                StartupDiagnostics.Write("Desktop layer recovery",
+                    new InvalidOperationException("Слои восстановлены после системного события: " + reason));
+            }
+            catch (Exception ex)
+            {
+                StartupDiagnostics.Write("Desktop layer recovery", ex);
+                SetStatus("Не удалось восстановить фоновые эффекты. Подробности записаны в startup.log.");
+            }
+            finally { _desktopRecoveryQueued = false; }
+        }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+    }
+
+    private void CheckDesktopLayerHealth()
+    {
+        try
+        {
+            if (_desktopWallpaper is not null
+                && !DesktopLayerHost.EnsureAttached(_desktopWallpaper, aboveOtherLayers: false, out string wallpaperError))
+                SetStatus("Слой обоев ожидает восстановления: " + wallpaperError);
+            if (_desktop3DScene is not null
+                && !DesktopLayerHost.EnsureAttached(_desktop3DScene, aboveOtherLayers: false, out string sceneError))
+                SetStatus("3D-слой ожидает восстановления: " + sceneError);
+            if (_desktopParticles is not null
+                && !DesktopLayerHost.EnsureAttached(_desktopParticles, aboveOtherLayers: true, out string particlesError))
+                SetStatus("Слой частиц ожидает восстановления: " + particlesError);
+        }
+        catch (Exception ex) { StartupDiagnostics.Write("Desktop layer health check", ex); }
     }
 
     private bool SafeReadStartup() { try { return _startup.IsEnabled(); } catch { return false; } }
@@ -710,6 +786,10 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _rotationTimer.Stop();
+        _desktopRecoveryTimer.Stop();
+        SystemEvents.DisplaySettingsChanged -= SystemEvents_DisplaySettingsChanged;
+        SystemEvents.PowerModeChanged -= SystemEvents_PowerModeChanged;
+        SystemEvents.SessionSwitch -= SystemEvents_SessionSwitch;
         SaveSettingsNow();
         _particlePreview?.Close();
         StopDesktopParticles();
