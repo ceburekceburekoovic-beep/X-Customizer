@@ -18,6 +18,7 @@ internal static class DesktopLayerHost
     private const long WsExTransparent = 0x00000020L;
     private const uint SwpNoActivate = 0x0010;
     private const uint SwpShowWindow = 0x0040;
+    private const uint SwpFrameChanged = 0x0020;
     private const uint WmWorkerw = 0x052C;
     private const uint SmtoNormal = 0x0000;
 
@@ -86,7 +87,7 @@ internal static class DesktopLayerHost
         int width = Math.Max(1, (int)Math.Ceiling(SystemParameters.PrimaryScreenWidth));
         int height = Math.Max(1, (int)Math.Ceiling(SystemParameters.PrimaryScreenHeight));
         IntPtr zOrder = aboveOtherLayers ? IntPtr.Zero : new IntPtr(1);
-        if (!SetWindowPos(handle, zOrder, 0, 0, width, height, SwpNoActivate | SwpShowWindow))
+        if (!SetWindowPos(handle, zOrder, 0, 0, width, height, SwpNoActivate | SwpShowWindow | SwpFrameChanged))
         {
             error = $"Windows не смогла разместить визуальный слой (код {Marshal.GetLastWin32Error()}).";
             return false;
@@ -119,6 +120,7 @@ internal static class DesktopLayerHost
     {
         IntPtr progman = FindWindow("Progman", null);
         if (progman != IntPtr.Zero)
+            SendMessageTimeout(progman, WmWorkerw, new IntPtr(0xD), new IntPtr(0x1), SmtoNormal, 1000, out _);
             SendMessageTimeout(progman, WmWorkerw, IntPtr.Zero, IntPtr.Zero, SmtoNormal, 1000, out _);
 
         IntPtr result = IntPtr.Zero;
