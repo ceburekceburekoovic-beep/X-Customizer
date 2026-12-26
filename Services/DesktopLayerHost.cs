@@ -48,6 +48,9 @@ internal static class DesktopLayerHost
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
 
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder className, int maxCount);
+
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool GetWindowRect(IntPtr hWnd, out Rect rect);
 
@@ -95,7 +98,18 @@ internal static class DesktopLayerHost
     public static bool IsFullscreenForeground()
     {
         IntPtr foreground = GetForegroundWindow();
-        if (foreground == IntPtr.Zero || !GetWindowRect(foreground, out Rect rect)) return false;
+        if (foreground == IntPtr.Zero) return false;
+
+        // Explorer's desktop surface fills the screen. Treating it as a fullscreen
+        // application caused effects to freeze as soon as the user clicked the desktop.
+        var className = new System.Text.StringBuilder(128);
+        GetClassName(foreground, className, className.Capacity);
+        string shellClass = className.ToString();
+        if (shellClass is "Progman" or "WorkerW" or "Shell_TrayWnd"
+            or "Shell_SecondaryTrayWnd" or "CabinetWClass" or "ExploreWClass")
+            return false;
+
+        if (!GetWindowRect(foreground, out Rect rect)) return false;
         int screenWidth = GetSystemMetrics(0);
         int screenHeight = GetSystemMetrics(1);
         return rect.Left <= 0 && rect.Top <= 0 && rect.Right >= screenWidth - 2 && rect.Bottom >= screenHeight - 2;
