@@ -26,6 +26,9 @@ public partial class MainWindow : Window
 
     public MainWindow()
     {
+        // XAML can raise Slider.ValueChanged while controls are still being created.
+        // Suppress settings handlers until every named control has been initialized.
+        _loading = true;
         InitializeComponent();
         _pages["Dashboard"] = DashboardPage; _pages["Wallpapers"] = WallpapersPage;
         _pages["Themes"] = ThemesPage; _pages["Effects"] = EffectsPage;
@@ -33,6 +36,7 @@ public partial class MainWindow : Window
         _pages["Adaptive"] = AdaptivePage; _pages["Performance"] = PerformancePage;
         _pages["Settings"] = SettingsPage;
         ThemeList.ItemsSource = ThemeCatalog.All;
+        _loading = false;
     }
 
     private void Window_Loaded(object sender, RoutedEventArgs e)
