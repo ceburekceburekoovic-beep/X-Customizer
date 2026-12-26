@@ -72,6 +72,13 @@ public sealed class SettingsStore
         if (settings.ThreeDSceneName is not ("Forest Road" or "Aurora Forest" or "Moonlit Ridge"))
             settings.ThreeDSceneName = "Forest Road";
 
+        settings.FavoriteWallpapers ??= new List<string>();
+        settings.FavoriteWallpapers = settings.FavoriteWallpapers
+            .Where(path => !string.IsNullOrWhiteSpace(path))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(500)
+            .ToList();
+
         settings.PreferenceCounts ??= new Dictionary<string, int>();
         settings.PreferenceCounts = settings.PreferenceCounts
             .Where(pair => !string.IsNullOrWhiteSpace(pair.Key) && pair.Value > 0)
