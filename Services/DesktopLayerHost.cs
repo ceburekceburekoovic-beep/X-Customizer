@@ -69,6 +69,11 @@ internal static class DesktopLayerHost
 
     public static bool Attach(Window window, bool aboveOtherLayers, out string error)
     {
+        return AttachHandle(new WindowInteropHelper(window).Handle, aboveOtherLayers, out error);
+    }
+
+    public static bool AttachHandle(IntPtr handle, bool aboveOtherLayers, out string error)
+    {
         error = string.Empty;
         IntPtr worker = FindDesktopWorker();
         if (worker == IntPtr.Zero)
@@ -77,10 +82,9 @@ internal static class DesktopLayerHost
             return false;
         }
 
-        IntPtr handle = new WindowInteropHelper(window).Handle;
-        if (handle == IntPtr.Zero)
+        if (handle == IntPtr.Zero || !IsWindow(handle))
         {
-            error = "Не удалось получить окно визуального слоя.";
+            error = "Не удалось получить действительное окно визуального слоя.";
             return false;
         }
 
@@ -133,6 +137,29 @@ internal static class DesktopLayerHost
         }
 
         return Attach(window, aboveOtherLayers, out error);
+    }
+
+    public static bool EnsureAttached(IntPtr handle, bool aboveOtherLayers, out string error)
+    {
+        if (handle == IntPtr.Zero || !IsWindow(handle))
+        {
+            error = "Окно внешнего 3D-движка больше не существует.";
+            return false;
+        }
+
+        IntPtr parent = GetParent(handle);
+        if (parent != IntPtr.Zero && IsWindow(parent))
+        {
+            var className = new System.Text.StringBuilder(128);
+            GetClassName(parent, className, className.Capacity);
+            if (className.ToString() == "WorkerW")
+            {
+                error = string.Empty;
+                return true;
+            }
+        }
+
+        return AttachHandle(handle, aboveOtherLayers, out error);
     }
 
     public static bool IsFullscreenForeground()
