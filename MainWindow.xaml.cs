@@ -29,6 +29,10 @@ public partial class MainWindow : Window
     {
         Interval = TimeSpan.FromMilliseconds(400)
     };
+    private readonly System.Windows.Threading.DispatcherTimer _rotationTimer = new()
+    {
+        Interval = TimeSpan.FromSeconds(15)
+    };
 
     public MainWindow()
     {
@@ -37,6 +41,7 @@ public partial class MainWindow : Window
         _loading = true;
         InitializeComponent();
         _saveTimer.Tick += (_, _) => SaveSettingsNow();
+        _rotationTimer.Tick += (_, _) => CheckWallpaperRotation();
         _pages["Dashboard"] = DashboardPage; _pages["Wallpapers"] = WallpapersPage;
         _pages["Themes"] = ThemesPage; _pages["Effects"] = EffectsPage;
         _pages["Interface"] = InterfacePage;
@@ -74,6 +79,12 @@ public partial class MainWindow : Window
         LearnCheck.IsEnabled = _settings.AdaptiveEnabled;
         AutoApplyCheck.IsEnabled = _settings.AdaptiveEnabled;
         MoodRecommendationText.Text = "Последняя рекомендация появится после выбора обоев.";
+        AutoRotateCheck.IsChecked = _settings.AutoRotateWallpapers;
+        SetComboSelectionByTag(AutoRotateIntervalCombo, _settings.AutoRotateIntervalMinutes.ToString());
+        RotateFavoritesCheck.IsChecked = _settings.RotateFavoritesOnly;
+        AutoRotateStatusText.Text = _settings.AutoRotateWallpapers
+            ? $"Автосмена включена · интервал {_settings.AutoRotateIntervalMinutes} мин."
+            : "Автоматизация выключена.";
         StartupCheck.IsChecked = SafeReadStartup();
         ApplyTheme(_settings.SelectedTheme);
         ReloadWallpaperLibrary();
@@ -81,6 +92,11 @@ public partial class MainWindow : Window
         UpdateProfileDescription();
         if (Environment.GetCommandLineArgs().Contains("--minimized")) WindowState = WindowState.Minimized;
         _loading = false;
+        if (_settings.AutoRotateWallpapers)
+        {
+            _settings.LastAutoRotateUtc ??= DateTimeOffset.UtcNow;
+            _rotationTimer.Start();
+        }
         if (_settings.DesktopParticlesEnabled) StartDesktopParticles();
         if (_settings.ThreeDSceneEnabled) StartDesktop3DScene(_settings.ThreeDSceneName);
         else if (_settings.WallpaperMotionEnabled && !string.IsNullOrWhiteSpace(_settings.LastWallpaperPath) && File.Exists(_settings.LastWallpaperPath)) StartDesktopWallpaper(_settings.LastWallpaperPath);
@@ -109,6 +125,12 @@ public partial class MainWindow : Window
         foreach (ComboBoxItem item in combo.Items)
             if (string.Equals(item.Tag?.ToString(), tag, StringComparison.Ordinal)) { combo.SelectedItem = item; return; }
         combo.SelectedIndex = 1;
+    }
+    private static void SetComboSelectionByTag(ComboBox combo, string tag)
+    {
+        foreach (ComboBoxItem item in combo.Items)
+            if (string.Equals(item.Tag?.ToString(), tag, StringComparison.Ordinal)) { combo.SelectedItem = item; return; }
+        combo.SelectedIndex = 3;
     }
     private void SetProfileSelection(string profile)
     {
@@ -540,6 +562,92 @@ public partial class MainWindow : Window
         int total = _settings.PreferenceCounts.Values.Sum();
         TopPreferenceText.Text = top is null ? "Пока нет данных" : $"{top} · всего выборов: {total}";
     }
+    private void AutoRotateSetting_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _settings.AutoRotateWallpapers = AutoRotateCheck.IsChecked == true;
+        _settings.RotateFavoritesOnly = RotateFavoritesCheck.IsChecked == true;
+        _settings.AutoRotateIntervalMinutes = ReadRotationInterval();
+        if (_settings.AutoRotateWallpapers)
+        {
+            _settings.LastAutoRotateUtc = DateTimeOffset.UtcNow;
+            _rotationTimer.Start();
+            AutoRotateStatusText.Text = $"Автосмена включена · интервал {_settings.AutoRotateIntervalMinutes} мин.";
+            SetStatus("Автоматическая смена обоев включена.");
+        }
+        else
+        {
+            _rotationTimer.Stop();
+            AutoRotateStatusText.Text = "Автоматизация выключена.";
+            SetStatus("Автоматическая смена обоев выключена.");
+        }
+        SaveSettings();
+    }
+
+    private void AutoRotateInterval_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || AutoRotateIntervalCombo.SelectedItem is not ComboBoxItem) return;
+        _settings.AutoRotateIntervalMinutes = ReadRotationInterval();
+        if (_settings.AutoRotateWallpapers) _settings.LastAutoRotateUtc = DateTimeOffset.UtcNow;
+        AutoRotateStatusText.Text = _settings.AutoRotateWallpapers
+            ? $"Автосмена включена · интервал {_settings.AutoRotateIntervalMinutes} мин."
+            : "Автоматизация выключена.";
+        SaveSettings();
+    }
+
+    private int ReadRotationInterval()
+    {
+        return AutoRotateIntervalCombo.SelectedItem is ComboBoxItem item
+            && int.TryParse(item.Tag?.ToString(), out int minutes)
+            ? minutes : 30;
+    }
+
+    private void CheckWallpaperRotation()
+    {
+        if (!_settings.AutoRotateWallpapers) { _rotationTimer.Stop(); return; }
+        DateTimeOffset last = _settings.LastAutoRotateUtc ?? DateTimeOffset.UtcNow;
+        if (DateTimeOffset.UtcNow - last < TimeSpan.FromMinutes(_settings.AutoRotateIntervalMinutes)) return;
+
+        try
+        {
+            var candidates = _library.GetAll()
+                .Where(w => !_settings.RotateFavoritesOnly
+                    || _settings.FavoriteWallpapers.Contains(Path.GetFullPath(w.Path), StringComparer.OrdinalIgnoreCase))
+                .Where(w => !string.Equals(Path.GetFullPath(w.Path), _settings.LastWallpaperPath, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            if (candidates.Count == 0)
+            {
+                AutoRotateStatusText.Text = _settings.RotateFavoritesOnly
+                    ? "Добавь хотя бы два изображения в избранное для автосмены."
+                    : "В библиотеке пока нет другого изображения для смены.";
+                _settings.LastAutoRotateUtc = DateTimeOffset.UtcNow;
+                SaveSettings();
+                return;
+            }
+
+            var next = candidates[Random.Shared.Next(candidates.Count)];
+            _wallpaper.SetWallpaper(next.Path);
+            _settings.LastWallpaperPath = next.Path;
+            _settings.LastAutoRotateUtc = DateTimeOffset.UtcNow;
+            if (_settings.WallpaperMotionEnabled) StartDesktopWallpaper(next.Path);
+            _desktopParticles?.UpdateSettings(_settings.ParticleDensity, _settings.EffectsFpsLimit,
+                _settings.ParticleSpeed, _settings.ParticleSize, _settings.ParticleColor,
+                _settings.PauseEffectsInFullscreen, next.Path, _settings.ParticleStyle);
+            WallpaperMood mood = WallpaperMoodAnalyzer.Analyze(next.Path);
+            MoodRecommendationText.Text = $"{mood.MoodName} · тема: {mood.RecommendedTheme} · частицы: {mood.ParticleStyle}.";
+            AutoRotateStatusText.Text = $"Последняя смена: {DateTime.Now:HH:mm} · {next.Name}";
+            SaveSettings();
+            SetStatus($"Автоматически применены обои: {next.Name}.");
+        }
+        catch (Exception ex)
+        {
+            StartupDiagnostics.Write("Wallpaper rotation", ex);
+            AutoRotateStatusText.Text = "Не удалось сменить обои. Подробности в startup.log.";
+            _settings.LastAutoRotateUtc = DateTimeOffset.UtcNow;
+            SaveSettings();
+        }
+    }
+
     private void StartupSetting_Changed(object sender, RoutedEventArgs e)
     {
         if (_loading) return;
@@ -601,6 +709,7 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        _rotationTimer.Stop();
         SaveSettingsNow();
         _particlePreview?.Close();
         StopDesktopParticles();
