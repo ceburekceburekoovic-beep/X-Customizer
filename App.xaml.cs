@@ -120,12 +120,7 @@ public partial class App : Application
                     if (wallpapers.Count < bundledFiles.Count)
                         throw new InvalidOperationException($"Wallpaper library seeded {wallpapers.Count} items, expected at least {bundledFiles.Count}.");
 
-                    foreach (string sceneName in new[] { "Forest Road", "Aurora Forest", "Moonlit Ridge" })
-                    {
-                        var sceneSmokeTest = new Desktop3DSceneWindow(sceneName);
-                        if (sceneSmokeTest.Content is null)
-                            throw new InvalidOperationException($"The procedural 3D scene did not build: {sceneName}.");
-                    }
+                    GodotDesktopSceneHost.ValidateBundle();
 
                     var testWindow = new MainWindow();
                     testWindow.Show();
