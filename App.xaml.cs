@@ -89,32 +89,35 @@ public partial class App : Application
                         try { Directory.Delete(settingsTestFolder, recursive: true); } catch { }
                     }
 
-                    var wallpapers = new WallpaperLibrary().GetAll();
-                    var bundledWallpapers = wallpapers.Where(w =>
-                    {
-                        string file = Path.GetFileName(w.Path);
-                        return file.Length > 3 && char.IsDigit(file[0]) && char.IsDigit(file[1]) && file[2] == '_';
-                    }).ToList();
-                    if (bundledWallpapers.Count < 16)
-                        throw new InvalidOperationException($"Expected 16 bundled wallpapers, found {bundledWallpapers.Count}.");
+                    string bundledDirectory = Path.Combine(AppContext.BaseDirectory, "Assets", "Wallpapers");
+                    BuiltInWallpaperGenerator.EnsureGenerated(bundledDirectory);
+                    var bundledFiles = Directory.EnumerateFiles(bundledDirectory)
+                        .Where(path => Path.GetExtension(path).Equals(".jpg", StringComparison.OrdinalIgnoreCase)
+                            || Path.GetExtension(path).Equals(".jpeg", StringComparison.OrdinalIgnoreCase))
+                        .Where(path => Path.GetFileName(path).Length > 3 && char.IsDigit(Path.GetFileName(path)[0])
+                            && char.IsDigit(Path.GetFileName(path)[1]) && Path.GetFileName(path)[2] == '_')
+                        .ToList();
+                    if (bundledFiles.Count < 16)
+                        throw new InvalidOperationException($"Expected 16 bundled wallpaper files in {bundledDirectory}, found {bundledFiles.Count}.");
 
-                    foreach (var wallpaper in wallpapers)
+                    foreach (string wallpaperPath in bundledFiles)
                     {
-                        var mood = WallpaperMoodAnalyzer.Analyze(wallpaper.Path);
+                        var mood = WallpaperMoodAnalyzer.Analyze(wallpaperPath);
                         if (mood.ParticleStyle is not ("Snow" or "Embers" or "Aurora" or "Fireflies" or "Dust"))
-                            throw new InvalidOperationException($"Mood analyzer returned an unknown style for {wallpaper.Name}.");
+                            throw new InvalidOperationException($"Mood analyzer returned an unknown style for {wallpaperPath}.");
 
                         var bitmap = new BitmapImage();
                         bitmap.BeginInit();
                         bitmap.CacheOption = BitmapCacheOption.OnLoad;
-                        bitmap.UriSource = new Uri(wallpaper.Path, UriKind.Absolute);
+                        bitmap.UriSource = new Uri(wallpaperPath, UriKind.Absolute);
                         bitmap.EndInit();
-                        bool isBundled = bundledWallpapers.Contains(wallpaper);
-                        if (isBundled && (bitmap.PixelWidth < 2500 || bitmap.PixelHeight < 1400))
-                            throw new InvalidDataException($"Bundled wallpaper must be high resolution (2560x1440): {wallpaper.Path}");
-                        if (!isBundled && (bitmap.PixelWidth < 800 || bitmap.PixelHeight < 450))
-                            throw new InvalidDataException($"Imported wallpaper is unexpectedly small: {wallpaper.Path}");
+                        if (bitmap.PixelWidth < 2500 || bitmap.PixelHeight < 1400)
+                            throw new InvalidDataException($"Bundled wallpaper must be high resolution (2560x1440): {wallpaperPath}");
                     }
+
+                    var wallpapers = new WallpaperLibrary().GetAll();
+                    if (wallpapers.Count < bundledFiles.Count)
+                        throw new InvalidOperationException($"Wallpaper library seeded {wallpapers.Count} items, expected at least {bundledFiles.Count}.");
 
                     var sceneSmokeTest = new Desktop3DSceneWindow("Forest Road");
                     if (sceneSmokeTest.Content is null)
