@@ -15,6 +15,18 @@ internal sealed class GodotDesktopSceneHost : IDisposable
 
     public bool IsRunning => _process is { HasExited: false } && _windowHandle != IntPtr.Zero;
 
+    public static void ValidateBundle()
+    {
+        string root = AppContext.BaseDirectory;
+        string executable = Path.Combine(root, "Engine", "Godot", GodotExecutable);
+        string project = Path.Combine(root, "Engine", "Wallpaper3D", "project.godot");
+        string scene = Path.Combine(root, "Engine", "Wallpaper3D", "Scenes", "Main.tscn");
+        string script = Path.Combine(root, "Engine", "Wallpaper3D", "Scripts", "ProceduralLandscape.gd");
+        foreach (string required in new[] { executable, project, scene, script })
+            if (!File.Exists(required))
+                throw new FileNotFoundException("Не найден обязательный компонент 3D-движка.", required);
+    }
+
     public async Task StartAsync(string sceneName)
     {
         Stop();
