@@ -62,9 +62,9 @@ public partial class MainWindow : Window
         DesktopParticlesCheck.IsChecked = _settings.DesktopParticlesEnabled;
         ParticleSpeedSlider.Value = Math.Clamp(_settings.ParticleSpeed, 1, 100);
         ParticleSizeSlider.Value = Math.Clamp(_settings.ParticleSize, 10, 100);
-        SetComboSelectionByContent(ParticleColorCombo, _settings.ParticleColor);
-        SetComboSelectionByContent(ParticleStyleCombo, _settings.ParticleStyle);
-        SetComboSelectionByContent(Scene3DCombo, _settings.ThreeDSceneName);
+        SetComboSelectionByTag(ParticleColorCombo, _settings.ParticleColor);
+        SetComboSelectionByTag(ParticleStyleCombo, _settings.ParticleStyle);
+        SetComboSelectionByTag(Scene3DCombo, _settings.ThreeDSceneName);
         WallpaperMotionCheck.IsChecked = _settings.WallpaperMotionEnabled;
         MotionStrengthSlider.Value = Math.Clamp(_settings.WallpaperMotionStrength, 0, 100);
         MotionSpeedSlider.Value = Math.Clamp(_settings.WallpaperMotionSpeed, 1, 100);
@@ -341,8 +341,8 @@ public partial class MainWindow : Window
         _settings.ParticleDensity = (int)Math.Round(DensitySlider.Value);
         _settings.ParticleSpeed = (int)Math.Round(ParticleSpeedSlider.Value);
         _settings.ParticleSize = (int)Math.Round(ParticleSizeSlider.Value);
-        _settings.ParticleColor = (ParticleColorCombo.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Auto";
-        _settings.ParticleStyle = (ParticleStyleCombo.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Auto";
+        _settings.ParticleColor = (ParticleColorCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Auto";
+        _settings.ParticleStyle = (ParticleStyleCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Auto";
         DensityText.Text = _settings.ParticleDensity.ToString();
         if (FpsCombo.SelectedItem is ComboBoxItem selected && int.TryParse(selected.Tag?.ToString(), out int fps)) _settings.EffectsFpsLimit = fps;
         _settings.PauseEffectsInFullscreen = PauseFullscreenCheck.IsChecked == true;
@@ -447,7 +447,7 @@ public partial class MainWindow : Window
 
     private void Start3DScene_Click(object sender, RoutedEventArgs e)
     {
-        string scene = (Scene3DCombo.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Forest Road";
+        string scene = (Scene3DCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Forest Road";
         _settings.ThreeDSceneName = scene;
         _settings.ThreeDSceneEnabled = true;
         StartDesktop3DScene(scene);
@@ -519,8 +519,8 @@ public partial class MainWindow : Window
         {
             _settings.ParticleColor = "Auto";
             _settings.ParticleStyle = "Auto";
-            SetComboSelectionByContent(ParticleColorCombo, "Auto");
-            SetComboSelectionByContent(ParticleStyleCombo, "Auto");
+            SetComboSelectionByTag(ParticleColorCombo, "Auto");
+            SetComboSelectionByTag(ParticleStyleCombo, "Auto");
             _desktopParticles?.UpdateSettings(_settings.ParticleDensity, _settings.EffectsFpsLimit, _settings.ParticleSpeed, _settings.ParticleSize, "Auto", _settings.PauseEffectsInFullscreen, _settings.LastWallpaperPath, "Auto");
         }
         DashboardThemeText.Text = _settings.SelectedTheme;
