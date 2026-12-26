@@ -2,7 +2,8 @@
   "pack": "X-Customizer Signature Landscapes",
   "version": "1.0.0",
   "resolution": "2560x1440",
-  "generatedOnFirstLaunch": true,
+  "bundledInWindowsBuild": true,
+  "copiedToUserLibraryOnFirstLaunch": true,
   "scenes": [
     { "file": "01_Mountain_Dusk.png", "category": "Горы", "description": "Сумеречные горы и тёплый горизонт" },
     { "file": "02_Aurora_Pines.png", "category": "Лес", "description": "Северное сияние над хвойным лесом" },
