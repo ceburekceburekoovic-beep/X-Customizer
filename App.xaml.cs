@@ -108,6 +108,10 @@ public partial class App : Application
                             throw new InvalidDataException($"Wallpaper must be high resolution (2560x1440): {wallpaper.Path}");
                     }
 
+                    var sceneSmokeTest = new Desktop3DSceneWindow("Forest Road");
+                    if (sceneSmokeTest.Content is null)
+                        throw new InvalidOperationException("The procedural 3D scene did not build.");
+
                     var testWindow = new MainWindow();
                     testWindow.Show();
                     Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
