@@ -22,6 +22,7 @@ public partial class MainWindow : Window
     private ParticlePreviewWindow? _particlePreview;
     private DesktopParticlesWindow? _desktopParticles;
     private DesktopWallpaperWindow? _desktopWallpaper;
+    private Desktop3DSceneWindow? _desktop3DScene;
     private string? _desktopWallpaperPath;
     public bool StartupInitializationFailed { get; private set; }
     private readonly System.Windows.Threading.DispatcherTimer _saveTimer = new()
@@ -63,6 +64,7 @@ public partial class MainWindow : Window
         ParticleSizeSlider.Value = Math.Clamp(_settings.ParticleSize, 10, 100);
         SetComboSelectionByContent(ParticleColorCombo, _settings.ParticleColor);
         SetComboSelectionByContent(ParticleStyleCombo, _settings.ParticleStyle);
+        SetComboSelectionByContent(Scene3DCombo, _settings.ThreeDSceneName);
         WallpaperMotionCheck.IsChecked = _settings.WallpaperMotionEnabled;
         MotionStrengthSlider.Value = Math.Clamp(_settings.WallpaperMotionStrength, 0, 100);
         MotionSpeedSlider.Value = Math.Clamp(_settings.WallpaperMotionSpeed, 1, 100);
@@ -77,7 +79,8 @@ public partial class MainWindow : Window
         if (Environment.GetCommandLineArgs().Contains("--minimized")) WindowState = WindowState.Minimized;
         _loading = false;
         if (_settings.DesktopParticlesEnabled) StartDesktopParticles();
-        if (_settings.WallpaperMotionEnabled && !string.IsNullOrWhiteSpace(_settings.LastWallpaperPath) && File.Exists(_settings.LastWallpaperPath)) StartDesktopWallpaper(_settings.LastWallpaperPath);
+        if (_settings.ThreeDSceneEnabled) StartDesktop3DScene(_settings.ThreeDSceneName);
+        else if (_settings.WallpaperMotionEnabled && !string.IsNullOrWhiteSpace(_settings.LastWallpaperPath) && File.Exists(_settings.LastWallpaperPath)) StartDesktopWallpaper(_settings.LastWallpaperPath);
         }
         catch (Exception ex)
         {
@@ -166,6 +169,11 @@ public partial class MainWindow : Window
         try
         {
             _wallpaper.SetWallpaper(item.Path);
+            if (_settings.ThreeDSceneEnabled)
+            {
+                _settings.ThreeDSceneEnabled = false;
+                StopDesktop3DScene();
+            }
             _settings.LastWallpaperPath = item.Path;
             if (_settings.WallpaperMotionEnabled) StartDesktopWallpaper(item.Path);
             else StopDesktopWallpaper();
@@ -292,6 +300,11 @@ public partial class MainWindow : Window
     {
         if (_loading) return;
         _settings.WallpaperMotionEnabled = WallpaperMotionCheck.IsChecked == true;
+        if (_settings.WallpaperMotionEnabled && _settings.ThreeDSceneEnabled)
+        {
+            _settings.ThreeDSceneEnabled = false;
+            StopDesktop3DScene();
+        }
         _settings.WallpaperMotionStrength = (int)Math.Round(MotionStrengthSlider.Value);
         _settings.WallpaperMotionSpeed = (int)Math.Round(MotionSpeedSlider.Value);
         if (_settings.WallpaperMotionEnabled && !string.IsNullOrWhiteSpace(_settings.LastWallpaperPath) && File.Exists(_settings.LastWallpaperPath))
@@ -338,6 +351,11 @@ public partial class MainWindow : Window
 
     private void StartDesktopWallpaper(string path)
     {
+        if (_settings.ThreeDSceneEnabled)
+        {
+            _settings.ThreeDSceneEnabled = false;
+            StopDesktop3DScene();
+        }
         if (_desktopWallpaper is not null && string.Equals(_desktopWallpaperPath, path, StringComparison.OrdinalIgnoreCase))
         {
             _desktopWallpaper.UpdateSettings(_settings.WallpaperMotionStrength, _settings.WallpaperMotionSpeed, _settings.PauseEffectsInFullscreen);
@@ -362,6 +380,51 @@ public partial class MainWindow : Window
         if (_desktopWallpaper is null) return;
         var old = _desktopWallpaper; _desktopWallpaper = null; _desktopWallpaperPath = null; old.Close();
     }
+
+    private void Start3DScene_Click(object sender, RoutedEventArgs e)
+    {
+        string scene = (Scene3DCombo.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Forest Road";
+        _settings.ThreeDSceneName = scene;
+        _settings.ThreeDSceneEnabled = true;
+        StartDesktop3DScene(scene);
+        SaveSettings();
+    }
+
+    private void Stop3DScene_Click(object sender, RoutedEventArgs e)
+    {
+        _settings.ThreeDSceneEnabled = false;
+        StopDesktop3DScene();
+        if (_settings.WallpaperMotionEnabled && !string.IsNullOrWhiteSpace(_settings.LastWallpaperPath)
+            && File.Exists(_settings.LastWallpaperPath))
+            StartDesktopWallpaper(_settings.LastWallpaperPath);
+        SaveSettings();
+        SetStatus("3D-сцена остановлена.");
+    }
+
+    private void StartDesktop3DScene(string scene)
+    {
+        StopDesktopWallpaper();
+        StopDesktop3DScene();
+        _desktop3DScene = new Desktop3DSceneWindow(scene);
+        _desktop3DScene.HostingFailed += error => Dispatcher.Invoke(() =>
+        {
+            _desktop3DScene = null;
+            _settings.ThreeDSceneEnabled = false;
+            SaveSettings();
+            SetStatus(error);
+        });
+        _desktop3DScene.Show();
+        SetStatus($"Запущена настоящая 3D-сцена: {scene}.");
+    }
+
+    private void StopDesktop3DScene()
+    {
+        if (_desktop3DScene is null) return;
+        var old = _desktop3DScene;
+        _desktop3DScene = null;
+        old.Close();
+    }
+
     private void AdaptiveSetting_Changed(object sender, RoutedEventArgs e)
     {
         if (_loading) return;
@@ -458,6 +521,7 @@ public partial class MainWindow : Window
         _particlePreview?.Close();
         StopDesktopParticles();
         StopDesktopWallpaper();
+        StopDesktop3DScene();
         base.OnClosed(e);
     }
     private void ShowError(string title, string message) { MessageBox.Show(this, message, title, MessageBoxButton.OK, MessageBoxImage.Warning); SetStatus(title + ": " + message); }
