@@ -15,9 +15,9 @@ public sealed class DesktopWallpaperWindow : Window
     private readonly ScaleTransform _scale = new(1.08, 1.08);
     private readonly TranslateTransform _translate = new();
     private readonly DispatcherTimer _timer;
-    private readonly int _strength;
-    private readonly int _speed;
-    private readonly bool _pauseInFullscreen;
+    private int _strength;
+    private int _speed;
+    private bool _pauseInFullscreen;
     private double _time;
 
     public event Action<string>? HostingFailed;
@@ -61,6 +61,13 @@ public sealed class DesktopWallpaperWindow : Window
             }
         };
         SizeChanged += (_, _) => UpdateImageSize();
+    }
+
+    public void UpdateSettings(int strength, int speed, bool pauseInFullscreen)
+    {
+        _strength = Math.Clamp(strength, 0, 100);
+        _speed = Math.Clamp(speed, 1, 100);
+        _pauseInFullscreen = pauseInFullscreen;
     }
 
     private static BitmapImage LoadBitmap(string path)
