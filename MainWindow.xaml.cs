@@ -221,6 +221,7 @@ public partial class MainWindow : Window
         if (FpsCombo.SelectedItem is ComboBoxItem selected && int.TryParse(selected.Tag?.ToString(), out int fps)) _settings.EffectsFpsLimit = fps;
         _settings.PauseEffectsInFullscreen = PauseFullscreenCheck.IsChecked == true;
         _desktopParticles?.UpdateSettings(_settings.ParticleDensity, _settings.EffectsFpsLimit, _settings.ParticleSpeed, _settings.ParticleSize, _settings.ParticleColor, _settings.PauseEffectsInFullscreen);
+        if (_settings.WallpaperMotionEnabled && !string.IsNullOrWhiteSpace(_settings.LastWallpaperPath) && File.Exists(_settings.LastWallpaperPath)) StartDesktopWallpaper(_settings.LastWallpaperPath);
         SaveSettings();
     }
 
@@ -241,7 +242,9 @@ public partial class MainWindow : Window
         _settings.WallpaperMotionSpeed = (int)Math.Round(MotionSpeedSlider.Value);
         if (_settings.WallpaperMotionEnabled && !string.IsNullOrWhiteSpace(_settings.LastWallpaperPath) && File.Exists(_settings.LastWallpaperPath))
             StartDesktopWallpaper(_settings.LastWallpaperPath);
-        else if (!_settings.WallpaperMotionEnabled) StopDesktopWallpaper();
+        else if (_settings.WallpaperMotionEnabled)
+            SetStatus("Сначала выбери и примени обои в библиотеке.");
+        else StopDesktopWallpaper();
         SaveSettings();
     }
 
