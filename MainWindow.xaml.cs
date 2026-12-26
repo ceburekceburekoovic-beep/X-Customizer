@@ -190,23 +190,42 @@ public partial class MainWindow : Window
     {
         switch (profile)
         {
-            case "Максимум красоты": _settings.EffectsFpsLimit = 60; _settings.ParticleDensity = 75; break;
-            case "Минимум нагрузки": _settings.EffectsFpsLimit = 15; _settings.ParticleDensity = 5; break;
-            case "Игровой режим": _settings.EffectsFpsLimit = 30; _settings.ParticleDensity = 0; break;
-            default: _settings.EffectsFpsLimit = 30; _settings.ParticleDensity = 20; break;
+            case "Максимум красоты":
+                _settings.EffectsFpsLimit = 60; _settings.ParticleDensity = 75;
+                _settings.ParticleSpeed = 55; _settings.ParticleSize = 55;
+                _settings.WallpaperMotionStrength = 65; _settings.WallpaperMotionSpeed = 55;
+                break;
+            case "Минимум нагрузки":
+                _settings.EffectsFpsLimit = 15; _settings.ParticleDensity = 5;
+                _settings.ParticleSpeed = 20; _settings.ParticleSize = 30;
+                _settings.WallpaperMotionStrength = 15; _settings.WallpaperMotionSpeed = 20;
+                break;
+            case "Игровой режим":
+                _settings.EffectsFpsLimit = 30; _settings.ParticleDensity = 0;
+                _settings.ParticleSpeed = 1; _settings.WallpaperMotionStrength = 0;
+                break;
+            default:
+                _settings.EffectsFpsLimit = 30; _settings.ParticleDensity = 20;
+                _settings.ParticleSpeed = 35; _settings.ParticleSize = 45;
+                _settings.WallpaperMotionStrength = 35; _settings.WallpaperMotionSpeed = 50;
+                break;
         }
         SetComboSelection(FpsCombo, _settings.EffectsFpsLimit.ToString());
         DensitySlider.Value = _settings.ParticleDensity;
         DensityText.Text = _settings.ParticleDensity.ToString();
+        ParticleSpeedSlider.Value = _settings.ParticleSpeed;
+        ParticleSizeSlider.Value = _settings.ParticleSize;
+        MotionStrengthSlider.Value = _settings.WallpaperMotionStrength;
+        MotionSpeedSlider.Value = _settings.WallpaperMotionSpeed;
         _desktopParticles?.UpdateSettings(_settings.ParticleDensity, _settings.EffectsFpsLimit, _settings.ParticleSpeed, _settings.ParticleSize, _settings.ParticleColor, _settings.PauseEffectsInFullscreen);
     }
     private void UpdateProfileDescription()
     {
         ProfileDescription.Text = _settings.SelectedProfile switch
         {
-            "Максимум красоты" => "Профиль для визуальных эффектов. После появления рендерера будет использовать более высокие лимиты.",
-            "Минимум нагрузки" => "Сниженные лимиты эффектов и минимум анимации — для слабых ПК.",
-            "Игровой режим" => "Отключение будущих декоративных эффектов на время игры. Системные службы не затрагиваются.",
+            "Максимум красоты" => "Повышенная плотность частиц, до 60 FPS и более заметное движение обоев.",
+            "Минимум нагрузки" => "Низкая плотность, 15 FPS и сдержанное движение для слабых ПК.",
+            "Игровой режим" => "Отключает частицы и сводит движение обоев к минимуму. Полноэкранные приложения автоматически ставят эффекты на паузу.",
             _ => "Сбалансированные параметры для повседневной работы."
         };
     }
