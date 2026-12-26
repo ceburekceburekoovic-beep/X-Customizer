@@ -254,6 +254,7 @@ public sealed class Desktop3DSceneWindow : Window
 
     private void Animate()
     {
+        if (DesktopLayerHost.IsFullscreenForeground()) return;
         _time += .012;
         double travel = (_time * .38) % 46;
         _camera.Position = new Point3D(Math.Sin(_time*.12)*.55,4.7+Math.Sin(_time*.31)*.22,23-travel);
