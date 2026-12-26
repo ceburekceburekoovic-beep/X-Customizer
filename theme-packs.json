@@ -1,0 +1,8 @@
+[
+  {"id":"crimson-night","name":"Crimson Night","accent":"#E04452","background":"#10141D","description":"Тёмная основа, красный акцент, контрастные панели.","wallpaper":"abstract_crimson.jpg","profile":"Баланс"},
+  {"id":"arctic-blue","name":"Arctic Blue","accent":"#55A8E8","background":"#101923","description":"Холодная синяя палитра и спокойное оформление.","wallpaper":"winter_aurora.jpg","profile":"Баланс"},
+  {"id":"emerald","name":"Emerald","accent":"#36B887","background":"#101B19","description":"Глубокие зелёные оттенки и природная атмосфера.","wallpaper":"forest_emerald.jpg","profile":"Минимум нагрузки"},
+  {"id":"violet-pulse","name":"Violet Pulse","accent":"#A78BFA","background":"#171322","description":"Фиолетовый неон и космическая палитра.","wallpaper":"space_nebula.jpg","profile":"Баланс"},
+  {"id":"amber-dusk","name":"Amber Dusk","accent":"#E6A23C","background":"#1C1713","description":"Тёплый янтарный акцент и осенние тона.","wallpaper":"autumn_amber_forest.jpg","profile":"Баланс"},
+  {"id":"monochrome","name":"Monochrome","accent":"#A8B0BD","background":"#141820","description":"Нейтральное минималистичное оформление.","wallpaper":"minimal_slate.jpg","profile":"Минимум нагрузки"}
+]

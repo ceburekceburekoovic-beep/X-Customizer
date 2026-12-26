@@ -1,0 +1,18 @@
+namespace XCustomizer.Models;
+
+public sealed class AppSettings
+{
+    public string SelectedProfile { get; set; } = "Баланс";
+    public string SelectedTheme { get; set; } = "Crimson Night";
+    public string AccentColor { get; set; } = "#E04452";
+    public string? LastWallpaperPath { get; set; }
+    public bool AdaptiveEnabled { get; set; }
+    public bool StartupEnabled { get; set; }
+    public bool DockEnabled { get; set; }
+    public bool LearnFromChoices { get; set; } = true;
+    public bool AutoApplySuggestions { get; set; }
+    public int EffectsFpsLimit { get; set; } = 30;
+    public int ParticleDensity { get; set; } = 20;
+    public bool PauseEffectsInFullscreen { get; set; } = true;
+    public Dictionary<string, int> PreferenceCounts { get; set; } = new();
+}
