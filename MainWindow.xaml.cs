@@ -1,0 +1,271 @@
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using Microsoft.Win32;
+using XCustomizer.Models;
+using XCustomizer.Services;
+
+namespace XCustomizer;
+
+public partial class MainWindow : Window
+{
+    private readonly SettingsStore _store = new();
+    private readonly WallpaperService _wallpaper = new();
+    private readonly StartupService _startup = new();
+    private readonly AdaptiveEngine _adaptive = new();
+    private readonly WallpaperLibrary _library = new();
+    private AppSettings _settings = new();
+    private bool _loading;
+    private readonly Dictionary<string, Grid> _pages = new();
+    private DockWindow? _dock;
+    private ParticlePreviewWindow? _particlePreview;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        _pages["Dashboard"] = DashboardPage; _pages["Wallpapers"] = WallpapersPage;
+        _pages["Themes"] = ThemesPage; _pages["Effects"] = EffectsPage;
+        _pages["Interface"] = InterfacePage; _pages["Dock"] = DockPage;
+        _pages["Adaptive"] = AdaptivePage; _pages["Performance"] = PerformancePage;
+        _pages["Settings"] = SettingsPage;
+        ThemeList.ItemsSource = ThemeCatalog.All;
+    }
+
+    private void Window_Loaded(object sender, RoutedEventArgs e)
+    {
+        _loading = true;
+        _settings = _store.Load();
+        DashboardProfileText.Text = _settings.SelectedProfile;
+        DashboardThemeText.Text = _settings.SelectedTheme;
+        SetProfileSelection(_settings.SelectedProfile);
+        SetComboSelection(FpsCombo, _settings.EffectsFpsLimit.ToString());
+        DensitySlider.Value = Math.Clamp(_settings.ParticleDensity, 0, 100);
+        DensityText.Text = DensitySlider.Value.ToString("0");
+        PauseFullscreenCheck.IsChecked = _settings.PauseEffectsInFullscreen;
+        AdaptiveCheck.IsChecked = _settings.AdaptiveEnabled;
+        LearnCheck.IsChecked = _settings.LearnFromChoices;
+        AutoApplyCheck.IsChecked = _settings.AutoApplySuggestions;
+        StartupCheck.IsChecked = SafeReadStartup();
+        DockEnabledCheck.IsChecked = _settings.DockEnabled;
+        if (_settings.DockEnabled) ShowDock();
+        ApplyAccent(_settings.AccentColor);
+        ReloadWallpaperLibrary();
+        UpdateAdaptiveSummary();
+        UpdateProfileDescription();
+        if (Environment.GetCommandLineArgs().Contains("--minimized")) WindowState = WindowState.Minimized;
+        _loading = false;
+    }
+
+    private bool SafeReadStartup() { try { return _startup.IsEnabled(); } catch { return false; } }
+    private static void SetComboSelection(ComboBox combo, string tag)
+    {
+        foreach (ComboBoxItem item in combo.Items)
+            if (string.Equals(item.Tag?.ToString(), tag, StringComparison.Ordinal)) { combo.SelectedItem = item; return; }
+        combo.SelectedIndex = 1;
+    }
+    private void SetProfileSelection(string profile)
+    {
+        foreach (ComboBoxItem item in ProfileCombo.Items)
+            if (string.Equals(item.Content?.ToString(), profile, StringComparison.Ordinal)) { ProfileCombo.SelectedItem = item; return; }
+        ProfileCombo.SelectedIndex = 1;
+    }
+    private void Nav_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string pageName }) ShowPage(pageName);
+    }
+    private void ShowPage(string pageName)
+    {
+        foreach (Grid page in _pages.Values) page.Visibility = Visibility.Collapsed;
+        if (_pages.TryGetValue(pageName, out Grid? selected)) selected.Visibility = Visibility.Visible;
+    }
+    private void OpenThemes_Click(object sender, RoutedEventArgs e) => ShowPage("Themes");
+
+    private void ImportWallpaper_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog { Title = "Добавить изображения в библиотеку", Filter = "Изображения|*.jpg;*.jpeg;*.png;*.bmp;*.tif;*.tiff", Multiselect = true, CheckFileExists = true };
+        if (dialog.ShowDialog(this) != true) return;
+        int added = 0;
+        try
+        {
+            foreach (string file in dialog.FileNames) { _library.Import(file); added++; }
+            ReloadWallpaperLibrary();
+            SetStatus($"Добавлено изображений: {added}.");
+        }
+        catch (Exception ex) { ShowError("Ошибка импорта", ex.Message); }
+    }
+    private void ReloadWallpaperLibrary()
+    {
+        string? selectedCategory = (CategoryFilter.SelectedItem as ComboBoxItem)?.Content?.ToString();
+        var all = _library.GetAll();
+        WallpaperList.ItemsSource = string.IsNullOrWhiteSpace(selectedCategory) || selectedCategory == "Все категории"
+            ? all : all.Where(w => w.Category == selectedCategory).ToList();
+        DashboardWallpaperCount.Text = all.Count.ToString();
+    }
+    private void CategoryFilter_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_loading && WallpaperList is not null) ReloadWallpaperLibrary();
+    }
+    private void WallpaperList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (WallpaperList.SelectedItem is WallpaperEntry item) WallpaperPathText.Text = item.Path;
+    }
+    private void ApplySelectedWallpaper_Click(object sender, RoutedEventArgs e)
+    {
+        if (WallpaperList.SelectedItem is not WallpaperEntry item) { SetStatus("Сначала выбери изображение в библиотеке."); return; }
+        try
+        {
+            _wallpaper.SetWallpaper(item.Path);
+            _settings.LastWallpaperPath = item.Path;
+            _adaptive.RecordChoice(_settings, "Обои: " + item.Category);
+            SaveSettings();
+            SetStatus("Обои применены.");
+        }
+        catch (Exception ex) { ShowError("Не удалось применить обои", ex.Message); }
+    }
+    private void ApplyTheme_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string name }) return;
+        ThemePreset? theme = ThemeCatalog.All.FirstOrDefault(t => t.Name == name);
+        if (theme is null) return;
+        _settings.SelectedTheme = theme.Name;
+        _settings.AccentColor = theme.Accent;
+        ApplyAccent(theme.Accent);
+        _adaptive.RecordChoice(_settings, "Тема: " + theme.Name);
+        SaveSettings();
+        DashboardThemeText.Text = theme.Name;
+        SetStatus($"Тема {theme.Name} применена к интерфейсу X-Customizer.");
+    }
+    private void ApplyAccent(string hex)
+    {
+        try
+        {
+            var color = (Color)ColorConverter.ConvertFromString(hex);
+            Application.Current.Resources["AccentBrush"] = new SolidColorBrush(color);
+        }
+        catch { Application.Current.Resources["AccentBrush"] = new SolidColorBrush(Color.FromRgb(224, 68, 82)); }
+    }
+    private void ProfileCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || ProfileCombo.SelectedItem is not ComboBoxItem item) return;
+        _settings.SelectedProfile = item.Content?.ToString() ?? "Баланс";
+        ApplyProfileValues(_settings.SelectedProfile);
+        DashboardProfileText.Text = _settings.SelectedProfile;
+        UpdateProfileDescription();
+        SaveSettings();
+    }
+    private void ApplyProfileValues(string profile)
+    {
+        switch (profile)
+        {
+            case "Максимум красоты": _settings.EffectsFpsLimit = 60; _settings.ParticleDensity = 75; break;
+            case "Минимум нагрузки": _settings.EffectsFpsLimit = 15; _settings.ParticleDensity = 5; break;
+            case "Игровой режим": _settings.EffectsFpsLimit = 30; _settings.ParticleDensity = 0; break;
+            default: _settings.EffectsFpsLimit = 30; _settings.ParticleDensity = 20; break;
+        }
+        SetComboSelection(FpsCombo, _settings.EffectsFpsLimit.ToString());
+        DensitySlider.Value = _settings.ParticleDensity;
+        DensityText.Text = _settings.ParticleDensity.ToString();
+    }
+    private void UpdateProfileDescription()
+    {
+        ProfileDescription.Text = _settings.SelectedProfile switch
+        {
+            "Максимум красоты" => "Профиль для визуальных эффектов. После появления рендерера будет использовать более высокие лимиты.",
+            "Минимум нагрузки" => "Сниженные лимиты эффектов и минимум анимации — для слабых ПК.",
+            "Игровой режим" => "Отключение будущих декоративных эффектов на время игры. Системные службы не затрагиваются.",
+            _ => "Сбалансированные параметры для повседневной работы."
+        };
+    }
+    private void EffectsSetting_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _settings.ParticleDensity = (int)Math.Round(DensitySlider.Value);
+        DensityText.Text = _settings.ParticleDensity.ToString();
+        if (FpsCombo.SelectedItem is ComboBoxItem selected && int.TryParse(selected.Tag?.ToString(), out int fps)) _settings.EffectsFpsLimit = fps;
+        _settings.PauseEffectsInFullscreen = PauseFullscreenCheck.IsChecked == true;
+        SaveSettings();
+    }
+    private void AdaptiveSetting_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _settings.AdaptiveEnabled = AdaptiveCheck.IsChecked == true;
+        _settings.LearnFromChoices = LearnCheck.IsChecked == true;
+        _settings.AutoApplySuggestions = AutoApplyCheck.IsChecked == true;
+        DashboardThemeText.Text = _settings.SelectedTheme;
+        SaveSettings();
+    }
+    private void ClearHistory_Click(object sender, RoutedEventArgs e)
+    {
+        _adaptive.ClearHistory(_settings); SaveSettings(); UpdateAdaptiveSummary(); SetStatus("История предпочтений очищена.");
+    }
+    private void RecordSample_Click(object sender, RoutedEventArgs e)
+    {
+        _adaptive.RecordChoice(_settings, "Тестовая тема"); SaveSettings(); UpdateAdaptiveSummary(); SetStatus("Тестовый выбор сохранён локально.");
+    }
+    private void UpdateAdaptiveSummary()
+    {
+        string? top = _adaptive.GetMostFrequentChoice(_settings);
+        int total = _settings.PreferenceCounts.Values.Sum();
+        TopPreferenceText.Text = top is null ? "Пока нет данных" : $"{top} · всего выборов: {total}";
+    }
+    private void StartupSetting_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        try
+        {
+            bool enabled = StartupCheck.IsChecked == true;
+            _startup.SetEnabled(enabled); _settings.StartupEnabled = enabled; SaveSettings();
+            SetStatus(enabled ? "Автозапуск включён для текущего пользователя." : "Автозапуск отключён.");
+        }
+        catch (Exception ex)
+        {
+            _loading = true; StartupCheck.IsChecked = SafeReadStartup();
+        DockEnabledCheck.IsChecked = _settings.DockEnabled;
+        if (_settings.DockEnabled) ShowDock(); _loading = false;
+            ShowError("Не удалось изменить автозапуск", ex.Message);
+        }
+    }
+    private void DockSetting_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _settings.DockEnabled = DockEnabledCheck.IsChecked == true;
+        if (_settings.DockEnabled) ShowDock(); else HideDock();
+        SaveSettings();
+        SetStatus(_settings.DockEnabled ? "Док-панель включена." : "Док-панель скрыта.");
+    }
+    private void ShowDock()
+    {
+        if (_dock is { IsVisible: true }) return;
+        _dock = new DockWindow();
+        _dock.Closed += (_, _) => { if (_settings.DockEnabled) { _settings.DockEnabled = false; _loading = true; DockEnabledCheck.IsChecked = false; _loading = false; SaveSettings(); } };
+        _dock.Show();
+    }
+    private void HideDock()
+    {
+        if (_dock is null) return;
+        var old = _dock; _dock = null;
+        old.Close();
+    }
+    private void PreviewEffects_Click(object sender, RoutedEventArgs e)
+    {
+        if (_particlePreview is { IsVisible: true }) { _particlePreview.Activate(); return; }
+        _particlePreview = new ParticlePreviewWindow(_settings.ParticleDensity, _settings.EffectsFpsLimit);
+        _particlePreview.Closed += (_, _) => _particlePreview = null;
+        _particlePreview.Show();
+    }
+    private void OpenSettingsFolder_Click(object sender, RoutedEventArgs e)
+    {
+        try { Directory.CreateDirectory(_store.SettingsDirectory); Process.Start(new ProcessStartInfo { FileName = _store.SettingsDirectory, UseShellExecute = true }); }
+        catch (Exception ex) { ShowError("Не удалось открыть папку", ex.Message); }
+    }
+    private void SaveSettings()
+    {
+        try { _store.Save(_settings); }
+        catch (Exception ex) { ShowError("Не удалось сохранить настройки", ex.Message); }
+    }
+    private void SetStatus(string message) => StatusText.Text = message;
+    protected override void OnClosed(EventArgs e) { HideDock(); _particlePreview?.Close(); base.OnClosed(e); }
+    private void ShowError(string title, string message) { MessageBox.Show(this, message, title, MessageBoxButton.OK, MessageBoxImage.Warning); SetStatus(title + ": " + message); }
+}
