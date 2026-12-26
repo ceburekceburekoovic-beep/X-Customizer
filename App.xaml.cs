@@ -90,8 +90,13 @@ public partial class App : Application
                     }
 
                     var wallpapers = new WallpaperLibrary().GetAll();
-                    if (wallpapers.Count < 16)
-                        throw new InvalidOperationException($"Expected at least 16 bundled wallpapers, found {wallpapers.Count}.");
+                    var bundledWallpapers = wallpapers.Where(w =>
+                    {
+                        string file = Path.GetFileName(w.Path);
+                        return file.Length > 3 && char.IsDigit(file[0]) && char.IsDigit(file[1]) && file[2] == '_';
+                    }).ToList();
+                    if (bundledWallpapers.Count < 16)
+                        throw new InvalidOperationException($"Expected 16 bundled wallpapers, found {bundledWallpapers.Count}.");
 
                     foreach (var wallpaper in wallpapers)
                     {
@@ -104,8 +109,11 @@ public partial class App : Application
                         bitmap.CacheOption = BitmapCacheOption.OnLoad;
                         bitmap.UriSource = new Uri(wallpaper.Path, UriKind.Absolute);
                         bitmap.EndInit();
-                        if (bitmap.PixelWidth < 2500 || bitmap.PixelHeight < 1400)
-                            throw new InvalidDataException($"Wallpaper must be high resolution (2560x1440): {wallpaper.Path}");
+                        bool isBundled = bundledWallpapers.Contains(wallpaper);
+                        if (isBundled && (bitmap.PixelWidth < 2500 || bitmap.PixelHeight < 1400))
+                            throw new InvalidDataException($"Bundled wallpaper must be high resolution (2560x1440): {wallpaper.Path}");
+                        if (!isBundled && (bitmap.PixelWidth < 800 || bitmap.PixelHeight < 450))
+                            throw new InvalidDataException($"Imported wallpaper is unexpectedly small: {wallpaper.Path}");
                     }
 
                     var sceneSmokeTest = new Desktop3DSceneWindow("Forest Road");
