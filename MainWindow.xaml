@@ -1,93 +1,178 @@
 <Window x:Class="XCustomizer.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="X-Customizer" Height="820" Width="1280" MinHeight="700" MinWidth="1050"
-        WindowStartupLocation="CenterScreen" Background="{DynamicResource BackgroundBrush}"
-        Foreground="{DynamicResource TextBrush}" Loaded="Window_Loaded">
+        Title="X-Customizer" Height="900" Width="1440" MinHeight="760" MinWidth="1120"
+        WindowStartupLocation="CenterScreen" Background="#090C12"
+        Foreground="#F3F5FA" Loaded="Window_Loaded">
+    <Window.Resources>
+        <SolidColorBrush x:Key="Surface" Color="#111722"/>
+        <SolidColorBrush x:Key="Surface2" Color="#171F2C"/>
+        <SolidColorBrush x:Key="Stroke" Color="#263244"/>
+        <SolidColorBrush x:Key="Muted" Color="#8C9AAF"/>
+        <Style x:Key="NavButton" TargetType="Button">
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Foreground" Value="#AAB6C8"/>
+            <Setter Property="Padding" Value="15,12"/>
+            <Setter Property="Margin" Value="0,2"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="NavBd" Background="{TemplateBinding Background}" CornerRadius="9" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="NavBd" Property="Background" Value="#1B2635"/>
+                                <Setter Property="Foreground" Value="#FFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True"><Setter TargetName="NavBd" Property="Opacity" Value="0.7"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="SectionTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="28"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="#F3F5FA"/>
+        </Style>
+        <Style x:Key="Subtle" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#8C9AAF"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Background" Value="#111722"/>
+            <Setter Property="BorderBrush" Value="#263244"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="15"/>
+            <Setter Property="Padding" Value="20"/>
+        </Style>
+        <Style TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#F3F5FA"/>
+        </Style>
+        <Style TargetType="CheckBox">
+            <Setter Property="Foreground" Value="#D8DFEA"/>
+            <Setter Property="Margin" Value="0,8"/>
+            <Setter Property="FontSize" Value="13"/>
+        </Style>
+        <Style TargetType="ComboBox">
+            <Setter Property="MinWidth" Value="190"/>
+            <Setter Property="Padding" Value="8"/>
+            <Setter Property="Foreground" Value="#151A22"/>
+            <Setter Property="Margin" Value="0,7,0,14"/>
+        </Style>
+        <Style TargetType="Slider">
+            <Setter Property="Margin" Value="0,8,0,14"/>
+        </Style>
+    </Window.Resources>
     <Grid>
-        <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-        <Border Grid.Column="0" Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0">
-            <DockPanel Margin="18">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="252"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+        <Border Grid.Column="0" Background="#0D121B" BorderBrush="#202B3A" BorderThickness="0,0,1,0">
+            <DockPanel Margin="18,22">
                 <StackPanel DockPanel.Dock="Top">
-                    <TextBlock Text="X-CUSTOMIZER" FontSize="21" FontWeight="Bold"/>
-                    <TextBlock Text="PERSONALIZE WINDOWS 11" FontSize="10" Foreground="{DynamicResource MutedBrush}" Margin="1,4,0,26"/>
-                    <TextBlock Text="РАБОЧЕЕ ПРОСТРАНСТВО" FontSize="10" Foreground="{DynamicResource MutedBrush}" Margin="2,0,0,9"/>
-                    <Button Content="⌂   Обзор" Tag="Dashboard" Click="Nav_Click" HorizontalContentAlignment="Left" Margin="0,2"/>
-                    <Button Content="▧   Обои и библиотека" Tag="Wallpapers" Click="Nav_Click" HorizontalContentAlignment="Left" Margin="0,2"/>
-                    <Button Content="◈   Темы и профили" Tag="Themes" Click="Nav_Click" HorizontalContentAlignment="Left" Margin="0,2"/>
-                    <Button Content="✧   Эффекты" Tag="Effects" Click="Nav_Click" HorizontalContentAlignment="Left" Margin="0,2"/>
-                    <Button Content="▣   Окна и интерфейс" Tag="Interface" Click="Nav_Click" HorizontalContentAlignment="Left" Margin="0,2"/>
-                    <Button Content="▦   Док и иконки" Tag="Dock" Click="Nav_Click" HorizontalContentAlignment="Left" Margin="0,2"/>
-                    <TextBlock Text="ИНТЕЛЛЕКТ И СИСТЕМА" FontSize="10" Foreground="{DynamicResource MutedBrush}" Margin="2,22,0,9"/>
-                    <Button Content="✧   Adaptive Intelligence" Tag="Adaptive" Click="Nav_Click" HorizontalContentAlignment="Left" Margin="0,2"/>
-                    <Button Content="⌁   Производительность" Tag="Performance" Click="Nav_Click" HorizontalContentAlignment="Left" Margin="0,2"/>
+                    <StackPanel Orientation="Horizontal" Margin="4,2,0,3">
+                        <Border Width="34" Height="34" CornerRadius="10" Background="#E04452" VerticalAlignment="Center">
+                            <TextBlock Text="X" FontSize="21" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="White"/>
+                        </Border>
+                        <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="X-CUSTOMIZER" FontSize="16" FontWeight="Bold" LetterSpacing="1"/>
+                            <TextBlock Text="WINDOWS EXPERIENCE" FontSize="9" Foreground="#77869B" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <Border Background="#171F2C" CornerRadius="7" Padding="9,6" Margin="0,18,0,24">
+                        <TextBlock Text="ALPHA 0.6  ·  DEVELOPMENT BUILD" FontSize="9" Foreground="#B6C2D3" HorizontalAlignment="Center"/>
+                    </Border>
+                    <TextBlock Text="WORKSPACE" FontSize="9" Foreground="#68788E" FontWeight="Bold" Margin="5,0,0,8"/>
+                    <Button Style="{StaticResource NavButton}" Content="⌂    Обзор" Tag="Dashboard" Click="Nav_Click"/>
+                    <Button Style="{StaticResource NavButton}" Content="▧    Обои и сцены" Tag="Wallpapers" Click="Nav_Click"/>
+                    <Button Style="{StaticResource NavButton}" Content="◈    Темы и профили" Tag="Themes" Click="Nav_Click"/>
+                    <Button Style="{StaticResource NavButton}" Content="✧    Эффекты" Tag="Effects" Click="Nav_Click"/>
+                    <Button Style="{StaticResource NavButton}" Content="▣    Окна и интерфейс" Tag="Interface" Click="Nav_Click"/>
+                    <Button Style="{StaticResource NavButton}" Content="▦    Док и иконки" Tag="Dock" Click="Nav_Click"/>
+                    <TextBlock Text="SYSTEM" FontSize="9" Foreground="#68788E" FontWeight="Bold" Margin="5,24,0,8"/>
+                    <Button Style="{StaticResource NavButton}" Content="✦    Adaptive Intelligence" Tag="Adaptive" Click="Nav_Click"/>
+                    <Button Style="{StaticResource NavButton}" Content="⌁    Производительность" Tag="Performance" Click="Nav_Click"/>
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Bottom">
-                    <Button Content="⚙   Настройки" Tag="Settings" Click="Nav_Click" HorizontalContentAlignment="Left" Margin="0,2"/>
-                    <TextBlock Text="VERSION 0.5.0 · VISUAL REFRESH" FontSize="9" Foreground="{DynamicResource MutedBrush}" Margin="3,15,0,0"/>
+                    <Border Height="1" Background="#202B3A" Margin="0,0,0,12"/>
+                    <Button Style="{StaticResource NavButton}" Content="⚙    Настройки" Tag="Settings" Click="Nav_Click"/>
+                    <TextBlock Text="LOCAL-FIRST · REVERSIBLE SETTINGS" FontSize="8" Foreground="#65748A" Margin="6,12,0,0"/>
                 </StackPanel>
             </DockPanel>
         </Border>
-
-        <Grid Grid.Column="1" Margin="32,26,32,20">
-            <Grid x:Name="DashboardPage">
-                <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
-                    <TextBlock Text="Обзор" FontSize="30" FontWeight="SemiBold"/>
-                    <TextBlock Text="Главная панель X-Customizer" Foreground="{DynamicResource MutedBrush}" Margin="0,5,0,22"/>
-                    <Border Background="{DynamicResource PanelBrush}" CornerRadius="16" Padding="24" Margin="0,0,0,16">
-                        <StackPanel>
-                            <TextBlock Text="Твоя Windows — твои правила" FontSize="23" FontWeight="SemiBold"/>
-                            <TextBlock Text="Управляй обоями, визуальными темами и профилями из одного места. Настройки хранятся локально." Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,8,0,18"/>
-                            <WrapPanel><Button Content="Добавить обои" Click="ImportWallpaper_Click" Background="{DynamicResource AccentBrush}" BorderBrush="{DynamicResource AccentBrush}" Margin="0,0,9,0"/><Button Content="Открыть темы" Click="OpenThemes_Click"/></WrapPanel>
-                        </StackPanel>
-                    </Border>
-                    <UniformGrid Columns="3">
-                        <Border Background="{DynamicResource PanelBrush}" CornerRadius="13" Padding="18" Margin="0,0,7,0"><StackPanel><TextBlock Text="ПРОФИЛЬ" Foreground="{DynamicResource MutedBrush}" FontSize="10"/><TextBlock x:Name="DashboardProfileText" Text="Баланс" FontSize="21" FontWeight="SemiBold" Margin="0,7,0,0"/></StackPanel></Border>
-                        <Border Background="{DynamicResource PanelBrush}" CornerRadius="13" Padding="18" Margin="7,0"><StackPanel><TextBlock Text="ТЕМА" Foreground="{DynamicResource MutedBrush}" FontSize="10"/><TextBlock x:Name="DashboardThemeText" Text="Crimson Night" FontSize="21" FontWeight="SemiBold" Margin="0,7,0,0"/></StackPanel></Border>
-                        <Border Background="{DynamicResource PanelBrush}" CornerRadius="13" Padding="18" Margin="7,0,0,0"><StackPanel><TextBlock Text="ОБОИ В БИБЛИОТЕКЕ" Foreground="{DynamicResource MutedBrush}" FontSize="10"/><TextBlock x:Name="DashboardWallpaperCount" Text="0" FontSize="21" FontWeight="SemiBold" Margin="0,7,0,0"/></StackPanel></Border>
-                    </UniformGrid>
-                    <Border Background="{DynamicResource CardBrush}" CornerRadius="12" Padding="18" Margin="0,18,0,0"><StackPanel><TextBlock Text="Статус разработки" FontWeight="SemiBold"/><TextBlock Text="В альфе работают библиотека обоев, цветовые темы, профили, локальные предпочтения, автозапуск, отдельная док-панель и предпросмотр частиц. Глубокая настройка системных окон и оболочки ещё впереди." Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/></StackPanel></Border>
-                </StackPanel></ScrollViewer>
-            </Grid>
-
-            <Grid x:Name="WallpapersPage" Visibility="Collapsed">
-                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                <StackPanel><TextBlock Text="Обои и библиотека" FontSize="30" FontWeight="SemiBold"/><TextBlock Text="Добавляй изображения в библиотеку X-Customizer — исходные файлы останутся на месте." Foreground="{DynamicResource MutedBrush}" Margin="0,5,0,18"/></StackPanel>
-                <DockPanel Grid.Row="1" Margin="0,0,0,14">
-                    <Button DockPanel.Dock="Right" Content="＋ Импортировать" Click="ImportWallpaper_Click" Background="{DynamicResource AccentBrush}" BorderBrush="{DynamicResource AccentBrush}"/>
-                    <ComboBox x:Name="CategoryFilter" Width="220" HorizontalAlignment="Left" SelectionChanged="CategoryFilter_Changed"><ComboBoxItem Content="Все категории" IsSelected="True"/><ComboBoxItem Content="Зима"/><ComboBoxItem Content="Весна"/><ComboBoxItem Content="Лето и природа"/><ComboBoxItem Content="Осень"/><ComboBoxItem Content="Космос"/><ComboBoxItem Content="Cyberpunk"/><ComboBoxItem Content="Горы"/><ComboBoxItem Content="Океан"/><ComboBoxItem Content="Лес"/><ComboBoxItem Content="Минимализм"/><ComboBoxItem Content="Dark Fantasy"/><ComboBoxItem Content="Абстракция"/><ComboBoxItem Content="Без категории"/></ComboBox>
-                </DockPanel>
-                <Border Grid.Row="2" Background="{DynamicResource PanelBrush}" CornerRadius="14" Padding="14">
-                    <ListBox x:Name="WallpaperList" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource TextBrush}" SelectionChanged="WallpaperList_SelectionChanged">
-                        <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
-                        <ListBox.ItemTemplate><DataTemplate><Border Width="238" Height="156" Background="{DynamicResource PanelLightBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Margin="5" Padding="7"><Grid><Grid.RowDefinitions><RowDefinition Height="112"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions><Border CornerRadius="6" ClipToBounds="True"><Image Source="{Binding Path}" Stretch="UniformToFill"/></Border><TextBlock Grid.Row="1" Text="{Binding Name}" FontWeight="SemiBold" Margin="2,7,2,1" TextTrimming="CharacterEllipsis"/><TextBlock Grid.Row="2" Text="{Binding Category}" Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="2,0,2,0"/></Grid></Border></DataTemplate></ListBox.ItemTemplate>
-                    </ListBox>
-                </Border>
-                <DockPanel Grid.Row="3" Margin="0,12,0,0"><TextBlock x:Name="WallpaperPathText" Text="Выбери изображение в библиотеке." Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/><WrapPanel DockPanel.Dock="Right"><Button Content="Предпросмотр движения" Click="MotionPreview_Click" Margin="0,0,8,0"/><Button Content="Применить обои" Click="ApplySelectedWallpaper_Click" Background="{DynamicResource AccentBrush}" BorderBrush="{DynamicResource AccentBrush}"/></WrapPanel></DockPanel>
-            </Grid>
-
-            <Grid x:Name="ThemesPage" Visibility="Collapsed">
-                <StackPanel><TextBlock Text="Темы и профили" FontSize="30" FontWeight="SemiBold"/><TextBlock Text="Цветовые сборки интерфейса и режимы нагрузки." Foreground="{DynamicResource MutedBrush}" Margin="0,5,0,22"/>
-                    <TextBlock Text="ГОТОВЫЕ ТЕМЫ" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,10"/>
-                    <ItemsControl x:Name="ThemeList"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel><ItemsControl.ItemTemplate><DataTemplate><Border Width="285" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="15" Margin="0,0,12,12"><StackPanel><Border Height="8" Background="{Binding Accent}" CornerRadius="4"/><TextBlock Text="{Binding Name}" FontSize="17" FontWeight="SemiBold" Margin="0,12,0,4"/><TextBlock Text="{Binding Description}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" MinHeight="36"/><Button Content="Применить тему" Tag="{Binding Name}" Click="ApplyTheme_Click" HorizontalAlignment="Left" Margin="0,12,0,0"/></StackPanel></Border></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
-                    <Separator Margin="0,8,0,18" Background="{DynamicResource BorderBrush}"/><TextBlock Text="ПРОФИЛЬ ПРОИЗВОДИТЕЛЬНОСТИ" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,8"/>
-                    <ComboBox x:Name="ProfileCombo" SelectionChanged="ProfileCombo_SelectionChanged" Width="320" HorizontalAlignment="Left"><ComboBoxItem Content="Максимум красоты"/><ComboBoxItem Content="Баланс"/><ComboBoxItem Content="Минимум нагрузки"/><ComboBoxItem Content="Игровой режим"/></ComboBox>
-                    <TextBlock x:Name="ProfileDescription" Text="Сбалансированные настройки для повседневной работы." Foreground="{DynamicResource MutedBrush}" Margin="0,9,0,0" TextWrapping="Wrap"/>
+        <Grid Grid.Column="1" Margin="30,22,30,18">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <Grid Grid.Row="0" Margin="0,0,0,20">
+                <StackPanel>
+                    <TextBlock Text="PERSONALIZATION STUDIO" FontSize="9" FontWeight="Bold" Foreground="#E06A75" />
+                    <TextBlock Text="Настрой свою Windows" FontSize="22" FontWeight="SemiBold" Margin="0,4,0,0"/>
                 </StackPanel>
+                <Border HorizontalAlignment="Right" Background="#111722" BorderBrush="#263244" BorderThickness="1" CornerRadius="9" Padding="12,8">
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse Width="7" Height="7" Fill="#E3A65D" VerticalAlignment="Center"/>
+                        <TextBlock Text="  ALPHA · локальный режим" FontSize="10" Foreground="#AAB6C8" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Border>
             </Grid>
-
-            <Grid x:Name="EffectsPage" Visibility="Collapsed"><StackPanel><TextBlock Text="Эффекты" FontSize="30" FontWeight="SemiBold"/><TextBlock Text="Настройка и предпросмотр лёгких декоративных частиц." Foreground="{DynamicResource MutedBrush}" Margin="0,5,0,22"/><Border Background="{DynamicResource PanelBrush}" CornerRadius="14" Padding="22"><StackPanel><TextBlock Text="Настройки рендеринга" FontSize="18" FontWeight="SemiBold"/><TextBlock Text="Настройки применяются к отдельному окну предпросмотра. Эффекты не внедряются в системную оболочку и работают только пока открыто окно." Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,8,0,18"/><TextBlock Text="Лимит FPS"/><ComboBox x:Name="FpsCombo" SelectionChanged="EffectsSetting_Changed" Margin="0,6,0,14"><ComboBoxItem Content="15 FPS" Tag="15"/><ComboBoxItem Content="30 FPS" Tag="30"/><ComboBoxItem Content="45 FPS" Tag="45"/><ComboBoxItem Content="60 FPS" Tag="60"/></ComboBox><TextBlock Text="Плотность частиц"/><Slider x:Name="DensitySlider" Minimum="0" Maximum="100" ValueChanged="EffectsSetting_Changed"/><TextBlock x:Name="DensityText" Text="20"/><CheckBox x:Name="PauseFullscreenCheck" Content="Приостанавливать эффекты в полноэкранных приложениях (настройка для будущего фонового режима)" Checked="EffectsSetting_Changed" Unchecked="EffectsSetting_Changed"/><Button Content="Запустить предпросмотр частиц" Click="PreviewEffects_Click" HorizontalAlignment="Left" Margin="0,14,0,0" Background="{DynamicResource AccentBrush}" BorderBrush="{DynamicResource AccentBrush}"/></StackPanel></Border></StackPanel></Grid>
-
-            <Grid x:Name="InterfacePage" Visibility="Collapsed"><StackPanel><TextBlock Text="Окна и интерфейс" FontSize="30" FontWeight="SemiBold"/><Border Background="{DynamicResource PanelBrush}" CornerRadius="14" Padding="22" Margin="0,22,0,0"><StackPanel><TextBlock Text="Следующий этап" FontSize="18" FontWeight="SemiBold"/><TextBlock Text="Здесь появятся настройки оформления окон, цветов, рамок, прозрачности и поведения элементов Windows. Системные изменения будем внедрять постепенно, с резервированием исходных значений и возможностью отката." Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,8,0,0"/></StackPanel></Border></StackPanel></Grid>
-            <Grid x:Name="DockPage" Visibility="Collapsed"><StackPanel><TextBlock Text="Док и иконки" FontSize="30" FontWeight="SemiBold"/><Border Background="{DynamicResource PanelBrush}" CornerRadius="14" Padding="22" Margin="0,22,0,0"><StackPanel><TextBlock Text="Рабочая док-панель" FontSize="18" FontWeight="SemiBold"/><TextBlock Text="Отдельная плавающая панель для запуска приложений. Она не заменяет и не отключает панель задач Windows." Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,8,0,14"/><CheckBox x:Name="DockEnabledCheck" Content="Показывать док-панель" Checked="DockSetting_Changed" Unchecked="DockSetting_Changed"/><TextBlock Text="В доке доступны Проводник, браузер, Блокнот, Калькулятор и Параметры Windows. Наведение увеличивает кнопку." Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,10,0,0"/></StackPanel></Border></StackPanel></Grid>
-
-            <Grid x:Name="AdaptivePage" Visibility="Collapsed"><StackPanel><TextBlock Text="Adaptive Intelligence" FontSize="30" FontWeight="SemiBold"/><TextBlock Text="Локальное обучение предпочтениям без постоянного фонового мониторинга." Foreground="{DynamicResource MutedBrush}" Margin="0,5,0,22"/><Border Background="{DynamicResource PanelBrush}" CornerRadius="14" Padding="22"><StackPanel><CheckBox x:Name="AdaptiveCheck" Content="Включить Adaptive Intelligence" Checked="AdaptiveSetting_Changed" Unchecked="AdaptiveSetting_Changed"/><CheckBox x:Name="LearnCheck" Content="Запоминать выбранные темы и оформление" Checked="AdaptiveSetting_Changed" Unchecked="AdaptiveSetting_Changed"/><CheckBox x:Name="AutoApplyCheck" Content="Автоматически применять предложения" Checked="AdaptiveSetting_Changed" Unchecked="AdaptiveSetting_Changed"/><TextBlock Text="Самое частое предпочтение" Foreground="{DynamicResource MutedBrush}" Margin="0,16,0,5"/><TextBlock x:Name="TopPreferenceText" Text="Пока нет данных" FontSize="16"/><WrapPanel Margin="0,16,0,0"><Button Content="Записать тестовый выбор" Click="RecordSample_Click" Margin="0,0,8,0"/><Button Content="Очистить историю" Click="ClearHistory_Click"/></WrapPanel><TextBlock Text="Автоприменение пока не используется движком. Все записи остаются на этом компьютере." Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,14,0,0"/></StackPanel></Border></StackPanel></Grid>
-
-            <Grid x:Name="PerformancePage" Visibility="Collapsed"><StackPanel><TextBlock Text="Производительность" FontSize="30" FontWeight="SemiBold"/><TextBlock Text="Профили меняют параметры X-Customizer, а не отключают системные службы Windows." Foreground="{DynamicResource MutedBrush}" Margin="0,5,0,22"/><Border Background="{DynamicResource PanelBrush}" CornerRadius="14" Padding="22"><StackPanel><TextBlock Text="Безопасный режим работы" FontSize="18" FontWeight="SemiBold"/><TextBlock Text="Автоматическое отключение Defender, обновлений, системных служб и неизвестных процессов не выполняется. Оптимизация Windows будет добавлена отдельно, с подтверждением каждого изменения." Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,8,0,0"/></StackPanel></Border></StackPanel></Grid>
-
-            <Grid x:Name="SettingsPage" Visibility="Collapsed"><StackPanel><TextBlock Text="Настройки" FontSize="30" FontWeight="SemiBold"/><Border Background="{DynamicResource PanelBrush}" CornerRadius="14" Padding="22" Margin="0,22,0,0"><StackPanel><TextBlock Text="Запуск приложения" FontSize="18" FontWeight="SemiBold"/><CheckBox x:Name="StartupCheck" Content="Запускать X-Customizer вместе с Windows" Checked="StartupSetting_Changed" Unchecked="StartupSetting_Changed"/><TextBlock Text="Автозапуск настраивается только для текущего пользователя и не требует прав администратора." Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"/><Separator Margin="0,18,0,14" Background="{DynamicResource BorderBrush}"/><TextBlock Text="Данные приложения" FontSize="18" FontWeight="SemiBold"/><TextBlock Text="Настройки и библиотека обоев хранятся в LocalAppData." Foreground="{DynamicResource MutedBrush}" Margin="0,6,0,12"/><Button Content="Открыть папку данных" Click="OpenSettingsFolder_Click" HorizontalAlignment="Left"/></StackPanel></Border></StackPanel></Grid>
-
-            <TextBlock x:Name="StatusText" VerticalAlignment="Bottom" Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="0,0,0,-1"/>
+            <Grid Grid.Row="1">
+                <Grid x:Name="DashboardPage">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
+                        <TextBlock Text="Обзор" Style="{StaticResource SectionTitle}"/>
+                        <TextBlock Text="Все инструменты оформления и настройки в одном месте." Style="{StaticResource Subtle}" Margin="0,6,0,22"/>
+                        <Border CornerRadius="18" Padding="26" Margin="0,0,0,16" BorderBrush="#55343D" BorderThickness="1">
+                            <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#28151F" Offset="0"/><GradientStop Color="#151A29" Offset="1"/></LinearGradientBrush></Border.Background>
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="Твоя система. Твой стиль." FontSize="25" FontWeight="SemiBold"/>
+                                    <TextBlock Text="Обои, темы, эффекты и рабочее пространство — без случайного отключения важных служб Windows." Foreground="#AAB6C8" TextWrapping="Wrap" MaxWidth="620" Margin="0,9,0,18"/>
+                                    <WrapPanel><Button Content="＋  Добавить обои" Click="ImportWallpaper_Click" Background="#E04452" BorderBrush="#E04452" Foreground="White" Padding="16,10" Margin="0,0,9,0"/><Button Content="Темы и профили" Click="OpenThemes_Click" Padding="16,10"/></WrapPanel>
+                                </StackPanel>
+                                <Border Grid.Column="1" Width="104" Height="104" CornerRadius="24" Background="#35202B" BorderBrush="#78404B" BorderThickness="1" VerticalAlignment="Center">
+                                    <TextBlock Text="X" FontSize="66" FontWeight="Light" Foreground="#F07A85" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                            </Grid>
+                        </Border>
+                        <UniformGrid Columns="3" Margin="0,0,0,16">
+                            <Border Style="{StaticResource Card}" Margin="0,0,8,0"><StackPanel><TextBlock Text="АКТИВНЫЙ ПРОФИЛЬ" FontSize="9" Foreground="#8392A7"/><TextBlock x:Name="DashboardProfileText" Text="Баланс" FontSize="21" FontWeight="SemiBold" Margin="0,8,0,0"/></StackPanel></Border>
+                            <Border Style="{StaticResource Card}" Margin="4,0"><StackPanel><TextBlock Text="ЦВЕТОВАЯ ТЕМА" FontSize="9" Foreground="#8392A7"/><TextBlock x:Name="DashboardThemeText" Text="Crimson Night" FontSize="21" FontWeight="SemiBold" Margin="0,8,0,0"/></StackPanel></Border>
+                            <Border Style="{StaticResource Card}" Margin="8,0,0,0"><StackPanel><TextBlock Text="ИЗОБРАЖЕНИЯ" FontSize="9" Foreground="#8392A7"/><TextBlock x:Name="DashboardWallpaperCount" Text="0" FontSize="21" FontWeight="SemiBold" Margin="0,8,0,0"/></StackPanel></Border>
+                        </UniformGrid>
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                            <StackPanel><TextBlock Text="3D Wallpaper Engine" FontSize="17" FontWeight="SemiBold"/><TextBlock Text="Отдельный движок для объёмных сцен: лесная дорога, горы, ветер и плавное движение камеры. Сейчас это отдельный прототип — он ещё не подключён к рабочему столу Windows." Style="{StaticResource Subtle}" Margin="0,7,0,0"/></StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel><TextBlock Text="Состояние проекта" FontSize="16" FontWeight="SemiBold"/><TextBlock Text="Библиотека изображений, темы, профили, автозапуск, док-панель и локальные настройки уже присутствуют. Фоновые 3D-сцены и системный слой эффектов разрабатываются отдельно, чтобы не выдавать предпросмотр за готовую функцию." Style="{StaticResource Subtle}" Margin="0,7,0,0"/></StackPanel>
+                        </Border>
+                    </StackPanel></ScrollViewer>
+                </Grid>
+                <Grid x:Name="WallpapersPage" Visibility="Collapsed">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                    <StackPanel><TextBlock Text="Обои и библиотека" Style="{StaticResource SectionTitle}"/><TextBlock Text="Локальные изображения и будущие интерактивные 3D-сцены." Style="{StaticResource Subtle}" Margin="0,6,0,18"/></StackPanel>
+                    <DockPanel Grid.Row="1" Margin="0,0,0,12"><Button DockPanel.Dock="Right" Content="＋ Импортировать" Click="ImportWallpaper_Click" Background="#E04452" BorderBrush="#E04452" Foreground="White"/><ComboBox x:Name="CategoryFilter" Width="220" HorizontalAlignment="Left" SelectionChanged="CategoryFilter_Changed"><ComboBoxItem Content="Все категории" IsSelected="True"/><ComboBoxItem Content="Зима"/><ComboBoxItem Content="Весна"/><ComboBoxItem Content="Лето и природа"/><ComboBoxItem Content="Осень"/><ComboBoxItem Content="Космос"/><ComboBoxItem Content="Cyberpunk"/><ComboBoxItem Content="Горы"/><ComboBoxItem Content="Океан"/><ComboBoxItem Content="Лес"/><ComboBoxItem Content="Минимализм"/><ComboBoxItem Content="Dark Fantasy"/><ComboBoxItem Content="Абстракция"/><ComboBoxItem Content="Без категории"/></ComboBox></DockPanel>
+                    <Border Grid.Row="2" Style="{StaticResource Card}" Padding="12">
+                        <ListBox x:Name="WallpaperList" Background="Transparent" BorderThickness="0" Foreground="#F3F5FA" SelectionChanged="WallpaperList_SelectionChanged">
+                            <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
+                            <ListBox.ItemTemplate><DataTemplate><Border Width="226" Background="#171F2C" BorderBrush="#2A374A" BorderThickness="1" CornerRadius="12" Margin="5" Padding="7"><Grid><Grid.RowDefinitions><RowDefinition Height="116"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions><Border CornerRadius="8" ClipToBounds="True"><Image Source="{Binding Path}" Stretch="UniformToFill"/></Border><TextBlock Grid.Row="1" Text="{Binding Name}" FontWeight="SemiBold" Margin="3,8,3,2" TextTrimming="CharacterEllipsis"/><TextBlock Grid.Row="2" Text="{Binding Category}" Foreground="#8C9AAF" FontSize="10" Margin="3,0,3,3"/></Grid></Border></DataTemplate></ListBox.ItemTemplate>
+                        </ListBox>
+                    </Border>
+                    <DockPanel Grid.Row="3" Margin="0,12,0,0"><TextBlock x:Name="WallpaperPathText" Text="Выбери изображение в библиотеке." Foreground="#8C9AAF" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/><WrapPanel DockPanel.Dock="Right"><Button Content="Предпросмотр движения" Click="MotionPreview_Click" Margin="0,0,8,0"/><Button Content="Применить обои" Click="ApplySelectedWallpaper_Click" Background="#E04452" BorderBrush="#E04452" Foreground="White"/></WrapPanel></DockPanel>
+                </Grid>
+                <Grid x:Name="ThemesPage" Visibility="Collapsed"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel><TextBlock Text="Темы и профили" Style="{StaticResource SectionTitle}"/><TextBlock Text="Цветовые системы и режимы нагрузки." Style="{StaticResource Subtle}" Margin="0,6,0,22"/><TextBlock Text="ГОТОВЫЕ ТЕМЫ" FontSize="10" Foreground="#8392A7" Margin="0,0,0,10"/><ItemsControl x:Name="ThemeList"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel><ItemsControl.ItemTemplate><DataTemplate><Border Width="270" Background="#111722" BorderBrush="#263244" BorderThickness="1" CornerRadius="14" Padding="16" Margin="0,0,12,12"><StackPanel><Border Height="7" Background="{Binding Accent}" CornerRadius="4"/><TextBlock Text="{Binding Name}" FontSize="17" FontWeight="SemiBold" Margin="0,12,0,5"/><TextBlock Text="{Binding Description}" Foreground="#8C9AAF" TextWrapping="Wrap" MinHeight="36"/><Button Content="Применить тему" Tag="{Binding Name}" Click="ApplyTheme_Click" HorizontalAlignment="Left" Margin="0,12,0,0"/></StackPanel></Border></DataTemplate></ItemsControl.ItemTemplate></ItemsControl><Border Style="{StaticResource Card}" Margin="0,10,0,0"><StackPanel><TextBlock Text="ПРОФИЛЬ ПРОИЗВОДИТЕЛЬНОСТИ" FontSize="10" Foreground="#8392A7"/><ComboBox x:Name="ProfileCombo" SelectionChanged="ProfileCombo_SelectionChanged" Width="320" HorizontalAlignment="Left"><ComboBoxItem Content="Максимум красоты"/><ComboBoxItem Content="Баланс"/><ComboBoxItem Content="Минимум нагрузки"/><ComboBoxItem Content="Игровой режим"/></ComboBox><TextBlock x:Name="ProfileDescription" Text="Сбалансированные настройки для повседневной работы." Foreground="#8C9AAF" TextWrapping="Wrap"/></StackPanel></Border></StackPanel></ScrollViewer></Grid>
+                <Grid x:Name="EffectsPage" Visibility="Collapsed"><StackPanel><TextBlock Text="Эффекты" Style="{StaticResource SectionTitle}"/><TextBlock Text="Параметры будущего фонового слоя и предпросмотр." Style="{StaticResource Subtle}" Margin="0,6,0,22"/><Border Style="{StaticResource Card}"><StackPanel><TextBlock Text="Параметры частиц" FontSize="18" FontWeight="SemiBold"/><TextBlock Text="Сейчас частицы работают только в окне предпросмотра. Фоновый режим для рабочего стола ещё не подключён." Style="{StaticResource Subtle}" Margin="0,7,0,18"/><TextBlock Text="Лимит FPS"/><ComboBox x:Name="FpsCombo" SelectionChanged="EffectsSetting_Changed"><ComboBoxItem Content="15 FPS" Tag="15"/><ComboBoxItem Content="30 FPS" Tag="30"/><ComboBoxItem Content="45 FPS" Tag="45"/><ComboBoxItem Content="60 FPS" Tag="60"/></ComboBox><TextBlock Text="Плотность частиц"/><Slider x:Name="DensitySlider" Minimum="0" Maximum="100" ValueChanged="EffectsSetting_Changed"/><TextBlock x:Name="DensityText" Text="20" Foreground="#8C9AAF"/><CheckBox x:Name="PauseFullscreenCheck" Content="Приостанавливать эффекты в полноэкранных приложениях" Checked="EffectsSetting_Changed" Unchecked="EffectsSetting_Changed"/><Button Content="Открыть предпросмотр" Click="PreviewEffects_Click" HorizontalAlignment="Left" Margin="0,12,0,0" Background="#E04452" BorderBrush="#E04452" Foreground="White"/></StackPanel></Border></StackPanel></Grid>
+                <Grid x:Name="InterfacePage" Visibility="Collapsed"><StackPanel><TextBlock Text="Окна и интерфейс" Style="{StaticResource SectionTitle}"/><Border Style="{StaticResource Card}" Margin="0,22,0,0"><StackPanel><TextBlock Text="Настройка оболочки Windows" FontSize="18" FontWeight="SemiBold"/><TextBlock Text="Следующий этап: оформление окон, рамок, прозрачности и поведения элементов Windows. Все системные изменения будут иметь безопасный откат." Style="{StaticResource Subtle}" Margin="0,8,0,0"/></StackPanel></Border></StackPanel></Grid>
+                <Grid x:Name="DockPage" Visibility="Collapsed"><StackPanel><TextBlock Text="Док и иконки" Style="{StaticResource SectionTitle}"/><Border Style="{StaticResource Card}" Margin="0,22,0,0"><StackPanel><TextBlock Text="Плавающая док-панель" FontSize="18" FontWeight="SemiBold"/><TextBlock Text="Отдельная панель запуска приложений. Она не отключает панель задач Windows." Style="{StaticResource Subtle}" Margin="0,8,0,14"/><CheckBox x:Name="DockEnabledCheck" Content="Показывать док-панель" Checked="DockSetting_Changed" Unchecked="DockSetting_Changed"/><TextBlock Text="В панели доступны стандартные приложения Windows." Style="{StaticResource Subtle}" Margin="0,8,0,0"/></StackPanel></Border></StackPanel></Grid>
+                <Grid x:Name="AdaptivePage" Visibility="Collapsed"><StackPanel><TextBlock Text="Adaptive Intelligence" Style="{StaticResource SectionTitle}"/><TextBlock Text="Локальные предпочтения без постоянного фонового мониторинга." Style="{StaticResource Subtle}" Margin="0,6,0,22"/><Border Style="{StaticResource Card}"><StackPanel><CheckBox x:Name="AdaptiveCheck" Content="Включить Adaptive Intelligence" Checked="AdaptiveSetting_Changed" Unchecked="AdaptiveSetting_Changed"/><CheckBox x:Name="LearnCheck" Content="Запоминать выбранные темы и оформление" Checked="AdaptiveSetting_Changed" Unchecked="AdaptiveSetting_Changed"/><CheckBox x:Name="AutoApplyCheck" Content="Автоматически применять предложения" Checked="AdaptiveSetting_Changed" Unchecked="AdaptiveSetting_Changed"/><TextBlock Text="Самое частое предпочтение" Foreground="#8C9AAF" Margin="0,16,0,5"/><TextBlock x:Name="TopPreferenceText" Text="Пока нет данных" FontSize="16"/><WrapPanel Margin="0,16,0,0"><Button Content="Записать тестовый выбор" Click="RecordSample_Click" Margin="0,0,8,0"/><Button Content="Очистить историю" Click="ClearHistory_Click"/></WrapPanel><TextBlock Text="Автоприменение пока не используется движком. Все записи остаются на этом компьютере." Style="{StaticResource Subtle}" Margin="0,14,0,0"/></StackPanel></Border></StackPanel></Grid>
+                <Grid x:Name="PerformancePage" Visibility="Collapsed"><StackPanel><TextBlock Text="Производительность" Style="{StaticResource SectionTitle}"/><Border Style="{StaticResource Card}" Margin="0,22,0,0"><TextBlock Text="Профили X-Customizer меняют только собственные параметры приложения. Системные службы Windows не отключаются." Style="{StaticResource Subtle}"/></Border></StackPanel></Grid>
+                <Grid x:Name="SettingsPage" Visibility="Collapsed"><StackPanel><TextBlock Text="Настройки" Style="{StaticResource SectionTitle}"/><Border Style="{StaticResource Card}" Margin="0,22,0,0"><StackPanel><TextBlock Text="Запуск и данные" FontSize="18" FontWeight="SemiBold"/><CheckBox x:Name="StartupCheck" Content="Запускать X-Customizer вместе с Windows" Checked="StartupSetting_Changed" Unchecked="StartupSetting_Changed"/><Button Content="Открыть папку настроек" Click="OpenSettingsFolder_Click" HorizontalAlignment="Left" Margin="0,12,0,0"/></StackPanel></Border></StackPanel></Grid>
+            </Grid>
+            <Border Grid.Row="2" Background="#0D121B" BorderBrush="#202B3A" BorderThickness="1,1,1,1" CornerRadius="9" Padding="11,8" Margin="0,14,0,0">
+                <DockPanel><TextBlock Text="●" Foreground="#70C99A" FontSize="10" VerticalAlignment="Center"/><TextBlock x:Name="StatusText" Text="Готово." Foreground="#9AA8BA" FontSize="10" Margin="8,0,0,0" VerticalAlignment="Center"/><TextBlock Text="X-CUSTOMIZER  /  ALPHA" Foreground="#66758A" FontSize="9" DockPanel.Dock="Right" VerticalAlignment="Center"/></DockPanel>
+            </Border>
         </Grid>
     </Grid>
 </Window>
