@@ -12,6 +12,8 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>
+    <None Update="Launch-X-Customizer.bat" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="START_HERE_RU.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Assets\Wallpapers\**\*.*" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Assets\Scenes\**\*.*" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Assets\WallpaperPacks\**\*.*" CopyToOutputDirectory="PreserveNewest" />
