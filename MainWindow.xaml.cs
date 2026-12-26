@@ -274,7 +274,7 @@ public partial class MainWindow : Window
         DensityText.Text = _settings.ParticleDensity.ToString();
         if (FpsCombo.SelectedItem is ComboBoxItem selected && int.TryParse(selected.Tag?.ToString(), out int fps)) _settings.EffectsFpsLimit = fps;
         _settings.PauseEffectsInFullscreen = PauseFullscreenCheck.IsChecked == true;
-        _desktopParticles?.UpdateSettings(_settings.ParticleDensity, _settings.EffectsFpsLimit, _settings.ParticleSpeed, _settings.ParticleSize, _settings.ParticleColor, _settings.PauseEffectsInFullscreen);
+        _desktopParticles?.UpdateSettings(_settings.ParticleDensity, _settings.EffectsFpsLimit, _settings.ParticleSpeed, _settings.ParticleSize, _settings.ParticleColor, _settings.PauseEffectsInFullscreen, _settings.LastWallpaperPath, _settings.ParticleStyle);
         _desktopWallpaper?.UpdateSettings(_settings.WallpaperMotionStrength, _settings.WallpaperMotionSpeed, _settings.PauseEffectsInFullscreen);
         SaveSettings();
     }
@@ -368,6 +368,14 @@ public partial class MainWindow : Window
         _settings.AdaptiveEnabled = AdaptiveCheck.IsChecked == true;
         _settings.LearnFromChoices = LearnCheck.IsChecked == true;
         _settings.AutoApplySuggestions = AutoApplyCheck.IsChecked == true;
+        if (_settings.AutoApplySuggestions)
+        {
+            _settings.ParticleColor = "Auto";
+            _settings.ParticleStyle = "Auto";
+            SetComboSelectionByContent(ParticleColorCombo, "Auto");
+            SetComboSelectionByContent(ParticleStyleCombo, "Auto");
+            _desktopParticles?.UpdateSettings(_settings.ParticleDensity, _settings.EffectsFpsLimit, _settings.ParticleSpeed, _settings.ParticleSize, "Auto", _settings.PauseEffectsInFullscreen, _settings.LastWallpaperPath, "Auto");
+        }
         DashboardThemeText.Text = _settings.SelectedTheme;
         SaveSettings();
     }
