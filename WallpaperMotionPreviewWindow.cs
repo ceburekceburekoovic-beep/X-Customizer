@@ -33,7 +33,7 @@ public sealed class WallpaperMotionPreviewWindow : Window
         var group = new TransformGroup();
         group.Children.Add(scale); group.Children.Add(translate);
         image.RenderTransform = group;
-        var easing = new SineEase { EasingMode = EasingMode.InOut };
+        var easing = new SineEase { EasingMode = EasingMode.EaseInOut };
         var scaleAnimation = new DoubleAnimation(1, zoom, TimeSpan.FromSeconds(duration))
         { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = easing };
         var xAnimation = new DoubleAnimation(-drift, drift, TimeSpan.FromSeconds(duration))
