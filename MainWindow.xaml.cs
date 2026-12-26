@@ -21,6 +21,8 @@ public partial class MainWindow : Window
     private readonly Dictionary<string, Grid> _pages = new();
     private DockWindow? _dock;
     private ParticlePreviewWindow? _particlePreview;
+    private DesktopParticlesWindow? _desktopParticles;
+    private DesktopWallpaperWindow? _desktopWallpaper;
 
     public MainWindow()
     {
@@ -44,6 +46,13 @@ public partial class MainWindow : Window
         DensitySlider.Value = Math.Clamp(_settings.ParticleDensity, 0, 100);
         DensityText.Text = DensitySlider.Value.ToString("0");
         PauseFullscreenCheck.IsChecked = _settings.PauseEffectsInFullscreen;
+        DesktopParticlesCheck.IsChecked = _settings.DesktopParticlesEnabled;
+        ParticleSpeedSlider.Value = Math.Clamp(_settings.ParticleSpeed, 1, 100);
+        ParticleSizeSlider.Value = Math.Clamp(_settings.ParticleSize, 10, 100);
+        SetComboSelectionByContent(ParticleColorCombo, _settings.ParticleColor);
+        WallpaperMotionCheck.IsChecked = _settings.WallpaperMotionEnabled;
+        MotionStrengthSlider.Value = Math.Clamp(_settings.WallpaperMotionStrength, 0, 100);
+        MotionSpeedSlider.Value = Math.Clamp(_settings.WallpaperMotionSpeed, 1, 100);
         AdaptiveCheck.IsChecked = _settings.AdaptiveEnabled;
         LearnCheck.IsChecked = _settings.LearnFromChoices;
         AutoApplyCheck.IsChecked = _settings.AutoApplySuggestions;
@@ -59,6 +68,12 @@ public partial class MainWindow : Window
     }
 
     private bool SafeReadStartup() { try { return _startup.IsEnabled(); } catch { return false; } }
+    private static void SetComboSelectionByContent(ComboBox combo, string value)
+    {
+        foreach (ComboBoxItem item in combo.Items)
+            if (string.Equals(item.Content?.ToString(), value, StringComparison.Ordinal)) { combo.SelectedItem = item; return; }
+        combo.SelectedIndex = 0;
+    }
     private static void SetComboSelection(ComboBox combo, string tag)
     {
         foreach (ComboBoxItem item in combo.Items)
@@ -118,6 +133,8 @@ public partial class MainWindow : Window
         {
             _wallpaper.SetWallpaper(item.Path);
             _settings.LastWallpaperPath = item.Path;
+            if (_settings.WallpaperMotionEnabled) StartDesktopWallpaper(item.Path);
+            else StopDesktopWallpaper();
             _adaptive.RecordChoice(_settings, "Обои: " + item.Category);
             SaveSettings();
             SetStatus("Обои применены.");
@@ -194,10 +211,85 @@ public partial class MainWindow : Window
     {
         if (_loading) return;
         _settings.ParticleDensity = (int)Math.Round(DensitySlider.Value);
+        _settings.ParticleSpeed = (int)Math.Round(ParticleSpeedSlider.Value);
+        _settings.ParticleSize = (int)Math.Round(ParticleSizeSlider.Value);
+        _settings.ParticleColor = (ParticleColorCombo.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Crimson";
         DensityText.Text = _settings.ParticleDensity.ToString();
         if (FpsCombo.SelectedItem is ComboBoxItem selected && int.TryParse(selected.Tag?.ToString(), out int fps)) _settings.EffectsFpsLimit = fps;
         _settings.PauseEffectsInFullscreen = PauseFullscreenCheck.IsChecked == true;
+        _desktopParticles?.UpdateSettings(_settings.ParticleDensity, _settings.EffectsFpsLimit, _settings.ParticleSpeed, _settings.ParticleSize, _settings.ParticleColor);
         SaveSettings();
+    }
+
+    private void DesktopParticlesSetting_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _settings.DesktopParticlesEnabled = DesktopParticlesCheck.IsChecked == true;
+        if (_settings.DesktopParticlesEnabled) StartDesktopParticles();
+        else StopDesktopParticles();
+        SaveSettings();
+    }
+
+    private void WallpaperMotionSetting_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _settings.WallpaperMotionEnabled = WallpaperMotionCheck.IsChecked == true;
+        _settings.WallpaperMotionStrength = (int)Math.Round(MotionStrengthSlider.Value);
+        _settings.WallpaperMotionSpeed = (int)Math.Round(MotionSpeedSlider.Value);
+        if (_settings.WallpaperMotionEnabled && !string.IsNullOrWhiteSpace(_settings.LastWallpaperPath) && File.Exists(_settings.LastWallpaperPath))
+            StartDesktopWallpaper(_settings.LastWallpaperPath);
+        else if (!_settings.WallpaperMotionEnabled) StopDesktopWallpaper();
+        SaveSettings();
+    }
+
+    private void MotionSetting_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _settings.WallpaperMotionStrength = (int)Math.Round(MotionStrengthSlider.Value);
+        _settings.WallpaperMotionSpeed = (int)Math.Round(MotionSpeedSlider.Value);
+        if (_settings.WallpaperMotionEnabled && !string.IsNullOrWhiteSpace(_settings.LastWallpaperPath) && File.Exists(_settings.LastWallpaperPath))
+            StartDesktopWallpaper(_settings.LastWallpaperPath);
+        SaveSettings();
+    }
+
+    private void StartDesktopParticles()
+    {
+        StopDesktopParticles();
+        _desktopParticles = new DesktopParticlesWindow(_settings.ParticleDensity, _settings.EffectsFpsLimit, _settings.ParticleSpeed, _settings.ParticleSize, _settings.ParticleColor);
+        _desktopParticles.HostingFailed += error => Dispatcher.Invoke(() =>
+        {
+            _desktopParticles = null;
+            _settings.DesktopParticlesEnabled = false;
+            _loading = true; DesktopParticlesCheck.IsChecked = false; _loading = false;
+            SaveSettings(); SetStatus(error);
+        });
+        _desktopParticles.Show();
+        SetStatus("Фоновый слой частиц запущен за значками рабочего стола.");
+    }
+
+    private void StopDesktopParticles()
+    {
+        if (_desktopParticles is null) return;
+        var old = _desktopParticles; _desktopParticles = null; old.Close();
+    }
+
+    private void StartDesktopWallpaper(string path)
+    {
+        StopDesktopWallpaper();
+        _desktopWallpaper = new DesktopWallpaperWindow(path, _settings.WallpaperMotionStrength, _settings.WallpaperMotionSpeed);
+        _desktopWallpaper.HostingFailed += error => Dispatcher.Invoke(() =>
+        {
+            _desktopWallpaper = null;
+            SetStatus(error + " Обычные статичные обои Windows сохранены.");
+        });
+        _desktopWallpaper.Show();
+        SetStatus("Плавное движение обоев включено на рабочем столе.");
+    }
+
+    private void StopDesktopWallpaper()
+    {
+        if (_desktopWallpaper is null) return;
+        var old = _desktopWallpaper; _desktopWallpaper = null; old.Close();
     }
     private void AdaptiveSetting_Changed(object sender, RoutedEventArgs e)
     {
@@ -293,6 +385,6 @@ public partial class MainWindow : Window
         catch (Exception ex) { ShowError("Не удалось сохранить настройки", ex.Message); }
     }
     private void SetStatus(string message) => StatusText.Text = message;
-    protected override void OnClosed(EventArgs e) { HideDock(); _particlePreview?.Close(); base.OnClosed(e); }
+    protected override void OnClosed(EventArgs e) { HideDock(); _particlePreview?.Close(); StopDesktopParticles(); StopDesktopWallpaper(); base.OnClosed(e); }
     private void ShowError(string title, string message) { MessageBox.Show(this, message, title, MessageBoxButton.OK, MessageBoxImage.Warning); SetStatus(title + ": " + message); }
 }
