@@ -62,9 +62,9 @@ public partial class MainWindow : Window
         DesktopParticlesCheck.IsChecked = _settings.DesktopParticlesEnabled;
         ParticleSpeedSlider.Value = Math.Clamp(_settings.ParticleSpeed, 1, 100);
         ParticleSizeSlider.Value = Math.Clamp(_settings.ParticleSize, 10, 100);
-        SetComboSelectionByTag(ParticleColorCombo, _settings.ParticleColor);
-        SetComboSelectionByTag(ParticleStyleCombo, _settings.ParticleStyle);
-        SetComboSelectionByTag(Scene3DCombo, _settings.ThreeDSceneName);
+        SetComboSelection(ParticleColorCombo, _settings.ParticleColor);
+        SetComboSelection(ParticleStyleCombo, _settings.ParticleStyle);
+        SetComboSelection(Scene3DCombo, _settings.ThreeDSceneName);
         WallpaperMotionCheck.IsChecked = _settings.WallpaperMotionEnabled;
         MotionStrengthSlider.Value = Math.Clamp(_settings.WallpaperMotionStrength, 0, 100);
         MotionSpeedSlider.Value = Math.Clamp(_settings.WallpaperMotionSpeed, 1, 100);
@@ -519,8 +519,8 @@ public partial class MainWindow : Window
         {
             _settings.ParticleColor = "Auto";
             _settings.ParticleStyle = "Auto";
-            SetComboSelectionByTag(ParticleColorCombo, "Auto");
-            SetComboSelectionByTag(ParticleStyleCombo, "Auto");
+            SetComboSelection(ParticleColorCombo, "Auto");
+            SetComboSelection(ParticleStyleCombo, "Auto");
             _desktopParticles?.UpdateSettings(_settings.ParticleDensity, _settings.EffectsFpsLimit, _settings.ParticleSpeed, _settings.ParticleSize, "Auto", _settings.PauseEffectsInFullscreen, _settings.LastWallpaperPath, "Auto");
         }
         DashboardThemeText.Text = _settings.SelectedTheme;
