@@ -19,6 +19,8 @@ public sealed class AppSettings
     public string ParticleStyle { get; set; } = "Auto";
     public bool DesktopParticlesEnabled { get; set; }
     public bool WallpaperMotionEnabled { get; set; }
+    public bool ThreeDSceneEnabled { get; set; }
+    public string ThreeDSceneName { get; set; } = "Forest Road";
     public int WallpaperMotionStrength { get; set; } = 60;
     public int WallpaperMotionSpeed { get; set; } = 42;
     public bool PauseEffectsInFullscreen { get; set; } = true;
