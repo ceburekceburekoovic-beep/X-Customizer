@@ -8,6 +8,7 @@ namespace XCustomizer.Services;
 internal static class BuiltInWallpaperGenerator
 {
     private const int W = 1920, H = 1080;
+    private const int OutputW = 2560, OutputH = 1440;
 
     public static void EnsureGenerated(string folder)
     {
@@ -21,7 +22,15 @@ internal static class BuiltInWallpaperGenerator
             ("05_Neon_Rain.jpg", Neon),
             ("06_Amber_Valley.jpg", Amber),
             ("07_Moonlit_Ridge.jpg", Moon),
-            ("08_Cosmic_Bloom.jpg", Cosmic)
+            ("08_Cosmic_Bloom.jpg", Cosmic),
+            ("09_Alpine_Morning.jpg", AlpineMorning),
+            ("10_Redwood_Mist.jpg", RedwoodMist),
+            ("11_Desert_Dunes.jpg", DesertDunes),
+            ("12_Storm_Coast.jpg", StormCoast),
+            ("13_Jade_Rainforest.jpg", JadeRainforest),
+            ("14_Cloud_Citadel.jpg", CloudCitadel),
+            ("15_Arctic_Glass.jpg", ArcticGlass),
+            ("16_Moon_Garden.jpg", MoonGarden)
         ];
         foreach (var scene in scenes)
         {
@@ -36,9 +45,10 @@ internal static class BuiltInWallpaperGenerator
     {
         var visual = new DrawingVisual();
         using (var dc = visual.RenderOpen()) draw(dc, new Random(seed));
-        var bitmap = new RenderTargetBitmap(W, H, 96, 96, PixelFormats.Pbgra32);
+        visual.Transform = new ScaleTransform(OutputW / (double)W, OutputH / (double)H);
+        var bitmap = new RenderTargetBitmap(OutputW, OutputH, 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(visual);
-        var encoder = new JpegBitmapEncoder { QualityLevel = 90 };
+        var encoder = new JpegBitmapEncoder { QualityLevel = 96 };
         encoder.Frames.Add(BitmapFrame.Create(bitmap));
         using var output = File.Create(path);
         encoder.Save(output);
@@ -166,4 +176,61 @@ internal static class BuiltInWallpaperGenerator
         for(int i=0;i<1200;i++){double a=r.NextDouble()*Math.PI*2,rad=80+r.NextDouble()*900,s=1+r.NextDouble()*4;dc.DrawEllipse(new SolidColorBrush(Color.FromArgb((byte)r.Next(60,180),(byte)r.Next(90,220),(byte)r.Next(80,200),255)),null,new Point(1280+Math.Cos(a)*rad,710+Math.Sin(a)*rad*.68),s,s);}
         Grain(dc,r,9000,Color.FromRgb(155,130,255));
     }
+
+    private static void AlpineMorning(DrawingContext dc, Random r) => Atmosphere(dc,r,Color.FromRgb(17,38,69),Color.FromRgb(106,151,174),Color.FromRgb(247,190,143),Color.FromRgb(225,235,235),0);
+    private static void RedwoodMist(DrawingContext dc, Random r) => Atmosphere(dc,r,Color.FromRgb(8,24,31),Color.FromRgb(30,65,66),Color.FromRgb(100,119,99),Color.FromRgb(115,151,108),1);
+    private static void DesertDunes(DrawingContext dc, Random r) => Atmosphere(dc,r,Color.FromRgb(47,30,54),Color.FromRgb(188,104,75),Color.FromRgb(250,193,128),Color.FromRgb(194,111,76),2);
+    private static void StormCoast(DrawingContext dc, Random r) => Atmosphere(dc,r,Color.FromRgb(9,18,35),Color.FromRgb(42,59,76),Color.FromRgb(112,101,93),Color.FromRgb(80,130,151),3);
+    private static void JadeRainforest(DrawingContext dc, Random r) => Atmosphere(dc,r,Color.FromRgb(8,35,42),Color.FromRgb(29,91,75),Color.FromRgb(9,32,31),Color.FromRgb(45,142,91),4);
+    private static void CloudCitadel(DrawingContext dc, Random r) => Atmosphere(dc,r,Color.FromRgb(46,68,112),Color.FromRgb(142,159,190),Color.FromRgb(247,193,158),Color.FromRgb(97,112,151),5);
+    private static void ArcticGlass(DrawingContext dc, Random r) => Atmosphere(dc,r,Color.FromRgb(3,18,39),Color.FromRgb(7,57,72),Color.FromRgb(13,35,54),Color.FromRgb(93,220,210),6);
+    private static void MoonGarden(DrawingContext dc, Random r) => Atmosphere(dc,r,Color.FromRgb(8,12,34),Color.FromRgb(35,42,76),Color.FromRgb(85,59,91),Color.FromRgb(191,147,211),7);
+
+    private static void Atmosphere(DrawingContext dc, Random r, Color top, Color mid, Color bottom, Color accent, int variant)
+    {
+        dc.DrawRectangle(Bg(top,mid,bottom),null,new Rect(0,0,W,H));
+        if (variant is 0 or 2 or 5) dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(210,255,225,184)),null,new Point(1500,350),105,105);
+        if (variant is 6 or 7) Stars(dc,r,650);
+        if (variant == 1)
+        {
+            for(int i=0;i<17;i++){double x=i*125-30,w=28+r.NextDouble()*60;dc.DrawRectangle(new SolidColorBrush(Color.FromArgb((byte)110,8,28,25)),null,new Rect(x,0,w,H));}
+            for(int i=0;i<22;i++){double x=r.NextDouble()*W,y=200+r.NextDouble()*600,rad=70+r.NextDouble()*130;dc.DrawEllipse(new SolidColorBrush(Color.FromArgb((byte)45,accent.R,accent.G,accent.B)),null,new Point(x,y),rad,rad*.48);}
+        }
+        else if (variant == 2)
+        {
+            Poly(dc,new SolidColorBrush(Color.FromRgb(194,111,76)),new Point(0,760),new Point(360,650),new Point(760,770),new Point(1180,590),new Point(1560,760),new Point(W,600),new Point(W,H),new Point(0,H));
+            Poly(dc,new SolidColorBrush(Color.FromRgb(91,49,49)),new Point(0,1030),new Point(520,850),new Point(1040,1030),new Point(1510,830),new Point(W,980),new Point(W,H),new Point(0,H));
+        }
+        else if (variant == 3)
+        {
+            for(int i=0;i<50;i++){double x=r.NextDouble()*W,y=100+r.NextDouble()*400,rad=35+r.NextDouble()*80;dc.DrawEllipse(new SolidColorBrush(Color.FromArgb((byte)22,4,12,25)),null,new Point(x,y),rad*1.6,rad*.6);}
+            dc.DrawRectangle(Bg(Color.FromRgb(47,91,111),Color.FromRgb(13,40,61),Color.FromRgb(3,15,30)),null,new Rect(0,700,W,380));
+        }
+        else if (variant == 4)
+        {
+            dc.DrawRectangle(new LinearGradientBrush(Color.FromArgb(0,180,245,206),Color.FromArgb(95,174,225,184),90),null,new Rect(0,300,W,580));
+            for(int i=0;i<900;i++){double x=r.NextDouble()*W,y=r.NextDouble()*H,s=2+r.NextDouble()*7;dc.DrawEllipse(new SolidColorBrush(Color.FromArgb((byte)r.Next(20,90),accent.R,accent.G,accent.B)),null,new Point(x,y),s,s*.55);}
+        }
+        else if (variant == 5)
+        {
+            for(int i=0;i<65;i++){double x=r.NextDouble()*W,y=300+r.NextDouble()*540,rad=35+r.NextDouble()*95;dc.DrawEllipse(new SolidColorBrush(Color.FromArgb((byte)40,245,236,229)),null,new Point(x,y),rad*1.5,rad*.55);}
+            Poly(dc,new SolidColorBrush(Color.FromRgb(70,80,113)),new Point(420,820),new Point(710,680),new Point(950,720),new Point(1160,590),new Point(1470,690),new Point(1700,850),new Point(1510,990),new Point(720,1000));
+            for(int i=0;i<5;i++){double x=780+i*150,h=160+r.NextDouble()*150;dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(43,54,83)),null,new Rect(x,710-h,55,h+190));}
+        }
+        else if (variant == 6)
+        {
+            for(int i=0;i<8;i++){var g=new StreamGeometry();using(var p=g.Open()){p.BeginFigure(new Point(-100,350+i*25),false,false);p.BezierTo(new Point(520,60+i*20),new Point(1310,680-i*14),new Point(2100,230+i*23),true,false);}dc.DrawGeometry(null,new Pen(new SolidColorBrush(Color.FromArgb((byte)(30+i*5),accent.R,accent.G,accent.B)),48-i*4),g);}
+        }
+        else if (variant == 7)
+        {
+            for(int i=0;i<180;i++){double x=r.NextDouble()*W,y=620+r.NextDouble()*380,s=5+r.NextDouble()*13;dc.DrawEllipse(new SolidColorBrush(Color.FromArgb((byte)r.Next(80,190),accent.R,accent.G,accent.B)),null,new Point(x,y),s,s*.8);}
+        }
+
+        Poly(dc,new SolidColorBrush(Color.FromArgb((byte)180,12,24,38)),new Point(0,850),new Point(360,620),new Point(720,850),new Point(1120,520),new Point(1500,850),new Point(1840,600),new Point(W,820),new Point(W,H),new Point(0,H));
+        Poly(dc,new SolidColorBrush(Color.FromArgb((byte)230,5,17,29)),new Point(0,1010),new Point(420,830),new Point(880,1040),new Point(1330,790),new Point(1710,1010),new Point(W,850),new Point(W,H),new Point(0,H));
+        if (variant is 0 or 1 or 4 or 6) Trees(dc,r,variant==1?190:130,Color.FromRgb(5,22,28));
+        for(int i=0;i<1800;i++){double x=r.NextDouble()*W,y=650+r.NextDouble()*420,len=12+r.NextDouble()*110;dc.DrawLine(new Pen(new SolidColorBrush(Color.FromArgb((byte)r.Next(8,38),accent.R,accent.G,accent.B)),1),new Point(x,y),new Point(x+len,y+1));}
+        Grain(dc,r,24000,accent);
+    }
+
 }
