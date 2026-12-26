@@ -24,6 +24,7 @@ public partial class MainWindow : Window
     private DesktopParticlesWindow? _desktopParticles;
     private DesktopWallpaperWindow? _desktopWallpaper;
     private string? _desktopWallpaperPath;
+    public bool StartupInitializationFailed { get; private set; }
     private readonly System.Windows.Threading.DispatcherTimer _saveTimer = new()
     {
         Interval = TimeSpan.FromMilliseconds(400)
@@ -83,8 +84,11 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             _loading = false;
+            StartupInitializationFailed = true;
             StartupDiagnostics.Write("Main window initialization", ex);
-            MessageBox.Show(this, $"Не удалось полностью загрузить настройки. Приложение продолжит работу с ограниченными функциями.\n\n{ex.Message}\n\nОтчёт: {StartupDiagnostics.LogPath}", "Ошибка инициализации", MessageBoxButton.OK, MessageBoxImage.Warning);
+            bool selfTest = Environment.GetCommandLineArgs().Contains("--self-test", StringComparer.OrdinalIgnoreCase);
+            if (!selfTest)
+                MessageBox.Show(this, $"Не удалось полностью загрузить настройки. Приложение продолжит работу с ограниченными функциями.\n\n{ex.Message}\n\nОтчёт: {StartupDiagnostics.LogPath}", "Ошибка инициализации", MessageBoxButton.OK, MessageBoxImage.Warning);
             SetStatus("Ошибка загрузки. Подробности записаны в startup.log.");
         }
     }
