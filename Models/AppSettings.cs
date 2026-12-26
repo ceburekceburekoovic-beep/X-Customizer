@@ -8,6 +8,10 @@ public sealed class AppSettings
     public string? LastWallpaperPath { get; set; }
     public bool AdaptiveEnabled { get; set; }
     public bool StartupEnabled { get; set; }
+    public bool AutoRotateWallpapers { get; set; }
+    public int AutoRotateIntervalMinutes { get; set; } = 30;
+    public bool RotateFavoritesOnly { get; set; }
+    public DateTimeOffset? LastAutoRotateUtc { get; set; }
     public bool DockEnabled { get; set; }
     public bool LearnFromChoices { get; set; } = true;
     public bool AutoApplySuggestions { get; set; }
