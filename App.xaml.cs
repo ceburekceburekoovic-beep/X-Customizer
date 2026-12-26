@@ -97,8 +97,8 @@ public partial class App : Application
                         .Where(path => Path.GetFileName(path).Length > 3 && char.IsDigit(Path.GetFileName(path)[0])
                             && char.IsDigit(Path.GetFileName(path)[1]) && Path.GetFileName(path)[2] == '_')
                         .ToList();
-                    if (bundledFiles.Count < 16)
-                        throw new InvalidOperationException($"Expected 16 bundled wallpaper files in {bundledDirectory}, found {bundledFiles.Count}.");
+                    if (bundledFiles.Count < 24)
+                        throw new InvalidOperationException($"Expected 24 bundled wallpaper files in {bundledDirectory}, found {bundledFiles.Count}.");
 
                     foreach (string wallpaperPath in bundledFiles)
                     {
@@ -111,8 +111,8 @@ public partial class App : Application
                         bitmap.CacheOption = BitmapCacheOption.OnLoad;
                         bitmap.UriSource = new Uri(wallpaperPath, UriKind.Absolute);
                         bitmap.EndInit();
-                        if (bitmap.PixelWidth < 2500 || bitmap.PixelHeight < 1400)
-                            throw new InvalidDataException($"Bundled wallpaper must be high resolution (2560x1440): {wallpaperPath}");
+                        if (bitmap.PixelWidth < 3800 || bitmap.PixelHeight < 2100)
+                            throw new InvalidDataException($"Bundled wallpaper must be high resolution (3840x2160): {wallpaperPath}");
                     }
 
                     var wallpapers = new WallpaperLibrary().GetAll();
