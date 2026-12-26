@@ -39,8 +39,9 @@ jobs:
           New-Item -ItemType Directory -Force -Path publish/Engine/Godot | Out-Null
           Copy-Item $godot publish/Engine/Godot/Godot_v4.4.1-stable_win64.exe -Force
           Copy-Item Engine/Wallpaper3D publish/Engine/Wallpaper3D -Recurse -Force
-          & $godot --headless --path (Resolve-Path publish/Engine/Wallpaper3D) --quit-after 3
-          if ($LASTEXITCODE -ne 0) { throw "Godot headless scene smoke test failed with exit code $LASTEXITCODE." }
+          $projectPath = (Resolve-Path publish/Engine/Wallpaper3D).Path
+          $godotTest = Start-Process -FilePath $godot -ArgumentList @("--headless", "--path", $projectPath, "--quit-after", "3") -Wait -PassThru -NoNewWindow
+          if ($godotTest.ExitCode -ne 0) { throw "Godot headless scene smoke test failed with exit code $($godotTest.ExitCode)." }
       - name: Generate bundled wallpaper pack
         shell: pwsh
         run: |
