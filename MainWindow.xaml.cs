@@ -467,22 +467,36 @@ public partial class MainWindow : Window
 
     private void StartDesktop3DScene(string scene)
     {
-        StopDesktopWallpaper();
-        StopDesktop3DScene();
-        _desktop3DScene = new Desktop3DSceneWindow(scene);
-        _desktop3DScene.HostingFailed += error => Dispatcher.Invoke(() =>
+        try
+        {
+            StopDesktopWallpaper();
+            StopDesktop3DScene();
+            _desktop3DScene = new Desktop3DSceneWindow(scene);
+            _desktop3DScene.HostingFailed += error => Dispatcher.Invoke(() =>
+            {
+                _desktop3DScene = null;
+                _settings.ThreeDSceneEnabled = false;
+                SaveSettings();
+                SetStatus(error);
+                if (_settings.WallpaperMotionEnabled && !string.IsNullOrWhiteSpace(_settings.LastWallpaperPath)
+                    && File.Exists(_settings.LastWallpaperPath))
+                    StartDesktopWallpaper(_settings.LastWallpaperPath);
+            });
+            _desktop3DScene.Show();
+            if (_desktop3DScene is not null)
+                SetStatus($"Запущена настоящая 3D-сцена: {scene}.");
+        }
+        catch (Exception ex)
         {
             _desktop3DScene = null;
             _settings.ThreeDSceneEnabled = false;
+            StartupDiagnostics.Write("3D desktop scene", ex);
             SaveSettings();
-            SetStatus(error);
+            SetStatus("Не удалось запустить 3D-сцену. Подробности записаны в startup.log.");
             if (_settings.WallpaperMotionEnabled && !string.IsNullOrWhiteSpace(_settings.LastWallpaperPath)
                 && File.Exists(_settings.LastWallpaperPath))
                 StartDesktopWallpaper(_settings.LastWallpaperPath);
-        });
-        _desktop3DScene.Show();
-        if (_desktop3DScene is not null)
-            SetStatus($"Запущена настоящая 3D-сцена: {scene}.");
+        }
     }
 
     private void StopDesktop3DScene()
