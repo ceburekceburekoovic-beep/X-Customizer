@@ -20,6 +20,7 @@ public sealed class DesktopParticlesWindow : Window
     private int _speed;
     private int _size;
     private string _color;
+    private bool _pauseInFullscreen;
 
     private sealed class Particle(Shape shape, double x, double y, double vx, double vy)
     {
@@ -29,12 +30,13 @@ public sealed class DesktopParticlesWindow : Window
 
     public event Action<string>? HostingFailed;
 
-    public DesktopParticlesWindow(int density, int fps, int speed, int size, string color)
+    public DesktopParticlesWindow(int density, int fps, int speed, int size, string color, bool pauseInFullscreen)
     {
         _density = Math.Clamp(density, 0, 100);
         _speed = Math.Clamp(speed, 1, 100);
         _size = Math.Clamp(size, 10, 100);
         _color = color;
+        _pauseInFullscreen = pauseInFullscreen;
         Title = "X-Customizer Desktop Particles";
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
@@ -62,12 +64,13 @@ public sealed class DesktopParticlesWindow : Window
         SizeChanged += (_, _) => Rebuild();
     }
 
-    public void UpdateSettings(int density, int fps, int speed, int size, string color)
+    public void UpdateSettings(int density, int fps, int speed, int size, string color, bool pauseInFullscreen)
     {
         _density = Math.Clamp(density, 0, 100);
         _speed = Math.Clamp(speed, 1, 100);
         _size = Math.Clamp(size, 10, 100);
         _color = color;
+        _pauseInFullscreen = pauseInFullscreen;
         _timer.Interval = TimeSpan.FromMilliseconds(1000d / Math.Clamp(fps, 10, 60));
         Rebuild();
     }
@@ -113,6 +116,7 @@ public sealed class DesktopParticlesWindow : Window
 
     private void Animate()
     {
+        if (_pauseInFullscreen && DesktopLayerHost.IsFullscreenForeground()) return;
         double width = Math.Max(1, _canvas.ActualWidth);
         double height = Math.Max(1, _canvas.ActualHeight);
         double multiplier = _speed / 35.0;
