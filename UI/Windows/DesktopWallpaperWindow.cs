@@ -91,11 +91,11 @@ public sealed class DesktopWallpaperWindow : Window
     private void Animate()
     {
         if (_pauseInFullscreen && DesktopLayerHost.IsFullscreenForeground()) return;
-        _time += 0.0007 * _speed;
+        _time += 0.0010 * _speed;
         double amount = _strength / 100.0;
-        _translate.X = Math.Sin(_time) * 18.0 * amount;
-        _translate.Y = Math.Cos(_time * 0.72) * 12.0 * amount;
-        _scale.ScaleX = 1.06 + Math.Sin(_time * 0.38) * 0.025 * amount;
-        _scale.ScaleY = 1.06 + Math.Cos(_time * 0.31) * 0.025 * amount;
+        _translate.X = Math.Sin(_time) * 58.0 * amount;
+        _translate.Y = Math.Cos(_time * 0.72) * 34.0 * amount;
+        _scale.ScaleX = 1.12 + Math.Sin(_time * 0.38) * 0.035 * amount;
+        _scale.ScaleY = 1.12 + Math.Cos(_time * 0.31) * 0.035 * amount;
     }
 }
