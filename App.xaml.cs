@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Windows;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using XCustomizer.Services;
 
@@ -43,6 +44,36 @@ public partial class App : Application
                 string output = Path.Combine(AppContext.BaseDirectory, "Assets", "Wallpapers");
                 BuiltInWallpaperGenerator.EnsureGenerated(output);
                 Shutdown(0);
+                return;
+            }
+
+            if (e.Args.Contains("--self-test", StringComparer.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    var wallpapers = new WallpaperLibrary().GetAll();
+                    if (wallpapers.Count < 8)
+                        throw new InvalidOperationException($"Expected at least 8 bundled wallpapers, found {wallpapers.Count}.");
+
+                    foreach (var wallpaper in wallpapers)
+                    {
+                        var bitmap = new BitmapImage();
+                        bitmap.BeginInit();
+                        bitmap.CacheOption = BitmapCacheOption.OnLoad;
+                        bitmap.UriSource = new Uri(wallpaper.Path, UriKind.Absolute);
+                        bitmap.EndInit();
+                        if (bitmap.PixelWidth < 1000 || bitmap.PixelHeight < 600)
+                            throw new InvalidDataException($"Wallpaper has unexpected dimensions: {wallpaper.Path}");
+                    }
+
+                    _ = new MainWindow();
+                    Shutdown(0);
+                }
+                catch (Exception ex)
+                {
+                    StartupDiagnostics.Write("Automated self-test", ex);
+                    Shutdown(1);
+                }
                 return;
             }
 
