@@ -233,9 +233,9 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            _loading = true; StartupCheck.IsChecked = SafeReadStartup();
-        DockEnabledCheck.IsChecked = _settings.DockEnabled;
-        if (_settings.DockEnabled) ShowDock(); _loading = false;
+            _loading = true;
+            StartupCheck.IsChecked = SafeReadStartup();
+            _loading = false;
             ShowError("Не удалось изменить автозапуск", ex.Message);
         }
     }

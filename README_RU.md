@@ -1,53 +1,34 @@
 # X-Customizer Alpha 0.5.0
 
-Нативное WPF-приложение для Windows 11 на C# и .NET 10. Это функциональная альфа: основные локальные функции работают, но приложение ещё не заменяет оболочку Windows и не является финальным продуктом.
+Windows 11 customization app built with WPF and .NET 10. This is an alpha release, not a replacement for the Windows shell.
 
-## Запуск
+## Run
 
-1. Распакуй архив целиком в обычную папку.
-2. Убедись, что установлен **.NET 10 SDK x64**.
-3. Дважды щёлкни по **Start-X-Customizer.bat**.
-4. При первой сборке Windows может подождать восстановления компонентов NuGet. Не закрывай окно консоли до запуска приложения.
+1. Extract the complete ZIP archive into a normal folder.
+2. Install the **.NET 10 SDK x64**.
+3. Double-click **Start-X-Customizer.bat**.
+4. The first launch restores packages and builds the app. Wait for the app window.
 
-Если запуск не удался, окно останется открытым и покажет ошибку. Не запускай dotnet run из папки Downloads\Compressed: команда должна выполняться в папке проекта. Файл запуска сам указывает правильный путь к проекту.
+The launcher automatically uses the project file in its own folder. Do not run dotnet from the Downloads\Compressed parent folder.
 
-Альтернативно можно запустить run.ps1 из PowerShell. Для ручной сборки используй build.ps1, для автономной публикации — publish.ps1.
+If startup fails, the console stays open and displays the error. The launcher files use ASCII-only text to avoid Windows command-prompt encoding problems.
 
-## Реализовано
+## Implemented
+- Built-in wallpaper library, image import and applying a selected wallpaper.
+- Six interface color themes and four performance presets.
+- Separate app dock for launching common Windows applications.
+- Separate particle preview window.
+- Separate wallpaper motion preview window (not animated desktop wallpaper).
+- Local JSON settings and current-user startup option.
 
-### Обои и библиотека
-- Встроенная библиотека обоев.
-- Первичное копирование встроенных обоев в %LocalAppData%\X-Customizer\Wallpapers.
-- Импорт пользовательских изображений и применение выбранного изображения как обоев Windows.
+## Not implemented yet
+- Desktop particle overlay or live animated desktop wallpapers.
+- Replacing the Windows taskbar or shell.
+- Full system-window theming.
+- Full theme-pack editor and updater.
 
-### Темы и профили
-- Шесть цветовых тем интерфейса X-Customizer.
-- Четыре профиля: максимум красоты, баланс, минимум нагрузки, игровой режим.
-- Профили меняют параметры эффектов и не отключают системные службы.
+The app does not disable Windows Defender, Windows Update or critical system services.
 
-### Док-панель
-- Отдельная плавающая панель.
-- Запуск стандартных приложений Windows.
-- Док не заменяет и не отключает панель задач Windows.
-
-### Эффекты
-- Отдельное окно предпросмотра частиц.
-- Предпросмотр плавного движения обоев в отдельном окне. Это пока не анимация обоев непосредственно на рабочем столе.
-- Эффекты предпросмотра останавливаются при закрытии окна.
-
-### Настройки и приватность
-- Локальное хранение настроек в JSON.
-- Переключатель автозапуска для текущего пользователя Windows.
-- Данные не отправляются на сервер.
-
-## Пока не реализовано
-- Непосредственное наложение частиц на рабочий стол.
-- Полноценные анимированные обои на рабочем столе.
-- Замена панели задач, системной оболочки и оформление сторонних окон.
-- Полноценный редактор сборок и механизм обновления.
-
-Системные службы, Защитник Windows и Центр обновления не отключаются.
-
-## Требования
+## Requirements
 - Windows 11 x64.
-- .NET 10 SDK x64 для запуска из исходников и сборки.
+- .NET 10 SDK x64 for source launch and builds.

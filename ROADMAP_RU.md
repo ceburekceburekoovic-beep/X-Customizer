@@ -1,19 +1,22 @@
-# План разработки X-Customizer
+# X-Customizer roadmap
 
-## Alpha 0.4.0 — Full Alpha
-- [x] Базовый WPF-интерфейс и навигация
-- [x] Библиотека и применение обоев
-- [x] Цветовые темы и профили
-- [x] Локальные настройки и история предпочтений
-- [x] Автозапуск текущего пользователя
-- [x] Отдельная док-панель с запуском приложений
-- [x] Отдельное окно предпросмотра частиц
+## Alpha 0.5.0
+- [x] WPF interface and navigation
+- [x] Wallpaper library, import and apply
+- [x] Six color themes and four presets
+- [x] Local settings and preference counters
+- [x] Current-user startup toggle
+- [x] Separate app dock
+- [x] Particle preview window
+- [x] Wallpaper motion preview window
 
-## Следующие этапы
-1. Редактор сборок: цвета, обои, иконки, параметры эффектов; импорт и экспорт JSON-пакетов.
-2. Эффекты рабочего стола: безопасный отдельный слой, пауза при полноэкранных приложениях, ограничение FPS.
-3. Док: пользовательские ярлыки, перетаскивание, позиция, размер, автоскрытие.
-4. Системное оформление: только обратимые настройки с резервными копиями и восстановлением.
-5. Adaptive Engine: локальные предпочтения, рекомендации и отдельное подтверждение автоматического применения.
-6. Мониторинг и оптимизация: измерения и безопасные действия без отключения критических служб.
-7. Установщик, обновления, диагностика и тестирование на разных конфигурациях.
+## Next milestones
+1. Theme-pack editor with import/export.
+2. Desktop effects layer with safe pause and FPS limits.
+3. Dock customization: shortcuts, position, size and auto-hide.
+4. Reversible Windows appearance settings with backups and restore.
+5. Local Adaptive Engine recommendations with explicit approval.
+6. Performance monitoring and safe optimization.
+7. Installer, updater, diagnostics and hardware testing.
+
+Live desktop effects, taskbar replacement and full shell replacement are not part of this alpha.

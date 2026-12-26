@@ -16,7 +16,7 @@ public sealed class WallpaperService
     public void SetWallpaper(string path)
     {
         if (!File.Exists(path))
-            throw new FileNotFoundException("Р¤Р°Р№Р» РѕР±РѕРµРІ РЅРµ РЅР°Р№РґРµРЅ.", path);
+            throw new FileNotFoundException("Файл обоев не найден.", path);
 
         bool success = SystemParametersInfo(
             SpiSetDeskWallpaper, 0, Path.GetFullPath(path),
@@ -24,7 +24,7 @@ public sealed class WallpaperService
 
         if (!success)
             throw new InvalidOperationException(
-                $"Windows РЅРµ СЃРјРѕРіР»Р° РїСЂРёРјРµРЅРёС‚СЊ РѕР±РѕРё. РљРѕРґ РѕС€РёР±РєРё: {Marshal.GetLastWin32Error()}");
+                $"Windows не смогла применить обои. Код ошибки: {Marshal.GetLastWin32Error()}");
     }
 }
 
