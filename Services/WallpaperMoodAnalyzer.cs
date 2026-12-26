@@ -24,7 +24,12 @@ public static class WallpaperMoodAnalyzer
         Color accent = Color.FromRgb(115, 190, 220);
         if (!string.IsNullOrWhiteSpace(imagePath) && File.Exists(imagePath))
         {
-            try { accent = SampleAccent(imagePath); } catch { }
+            try
+            {
+                accent = SampleAccent(imagePath);
+                if (style == "Dust") style = InferStyleFromPalette(accent);
+            }
+            catch { }
         }
 
         string mood = style switch
@@ -44,6 +49,28 @@ public static class WallpaperMoodAnalyzer
             _ => "Crimson Night"
         };
         return new WallpaperMood(accent, style, mood, theme);
+    }
+
+    private static string InferStyleFromPalette(Color color)
+    {
+        double r = color.R / 255.0, g = color.G / 255.0, b = color.B / 255.0;
+        double max = Math.Max(r, Math.Max(g, b));
+        double min = Math.Min(r, Math.Min(g, b));
+        double delta = max - min;
+        double saturation = max <= 0 ? 0 : delta / max;
+        if (max > .78 && saturation < .28) return "Snow";
+
+        double hue;
+        if (delta < .0001) hue = 0;
+        else if (max == r) hue = 60 * (((g - b) / delta) % 6);
+        else if (max == g) hue = 60 * ((b - r) / delta + 2);
+        else hue = 60 * ((r - g) / delta + 4);
+        if (hue < 0) hue += 360;
+
+        if (hue >= 18 && hue < 58) return "Embers";
+        if (hue >= 75 && hue < 165) return "Fireflies";
+        if (hue >= 165 && hue < 275) return "Aurora";
+        return "Dust";
     }
 
     private static Color SampleAccent(string path)
