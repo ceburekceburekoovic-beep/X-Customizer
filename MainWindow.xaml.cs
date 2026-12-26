@@ -74,7 +74,7 @@ public partial class MainWindow : Window
         LearnCheck.IsEnabled = _settings.AdaptiveEnabled;
         AutoApplyCheck.IsEnabled = _settings.AdaptiveEnabled;
         MoodRecommendationText.Text = "Последняя рекомендация появится после выбора обоев.";
-        StartupCheck = SafeReadStartup();
+        StartupCheck.IsChecked = SafeReadStartup();
         ApplyTheme(_settings.SelectedTheme);
         ReloadWallpaperLibrary();
         UpdateAdaptiveSummary();
@@ -156,6 +156,11 @@ public partial class MainWindow : Window
         DashboardWallpaperCount.Text = all.Count.ToString();
     }
     private void CategoryFilter_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_loading && WallpaperList is not null) ReloadWallpaperLibrary();
+    }
+
+    private void FavoritesFilter_Changed(object sender, RoutedEventArgs e)
     {
         if (!_loading && WallpaperList is not null) ReloadWallpaperLibrary();
     }
