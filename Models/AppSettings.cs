@@ -24,5 +24,6 @@ public sealed class AppSettings
     public int WallpaperMotionStrength { get; set; } = 60;
     public int WallpaperMotionSpeed { get; set; } = 42;
     public bool PauseEffectsInFullscreen { get; set; } = true;
+    public List<string> FavoriteWallpapers { get; set; } = new();
     public Dictionary<string, int> PreferenceCounts { get; set; } = new();
 }
