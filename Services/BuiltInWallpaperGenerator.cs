@@ -37,7 +37,7 @@ internal static class BuiltInWallpaperGenerator
             string path = Path.Combine(folder, scene.file);
             if (File.Exists(path)) continue;
             try { Render(path, scene.draw, scene.file.GetHashCode(StringComparison.Ordinal)); }
-            catch { }
+            catch (Exception ex) { StartupDiagnostics.Write($"Wallpaper generation: {scene.file}", ex); throw new InvalidOperationException($"Failed to generate built-in wallpaper {scene.file}.", ex); }
         }
     }
 
