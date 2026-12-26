@@ -66,13 +66,19 @@ public sealed class DesktopParticlesWindow : Window
 
     public void UpdateSettings(int density, int fps, int speed, int size, string color, bool pauseInFullscreen)
     {
-        _density = Math.Clamp(density, 0, 100);
-        _speed = Math.Clamp(speed, 1, 100);
-        _size = Math.Clamp(size, 10, 100);
-        _color = color;
+        int nextDensity = Math.Clamp(density, 0, 100);
+        int nextSpeed = Math.Clamp(speed, 1, 100);
+        int nextSize = Math.Clamp(size, 10, 100);
+        string nextColor = color is "Ice" or "White" or "Gold" ? color : "Crimson";
+        bool visualChange = nextDensity != _density || nextSize != _size || nextColor != _color;
+
+        _density = nextDensity;
+        _speed = nextSpeed;
+        _size = nextSize;
+        _color = nextColor;
         _pauseInFullscreen = pauseInFullscreen;
         _timer.Interval = TimeSpan.FromMilliseconds(1000d / Math.Clamp(fps, 10, 60));
-        Rebuild();
+        if (visualChange) Rebuild();
     }
 
     private void Rebuild()
