@@ -10,7 +10,7 @@ public sealed class AdaptiveEngine
 {
     public void RecordChoice(AppSettings settings, string choice)
     {
-        if (!settings.LearnFromChoices || string.IsNullOrWhiteSpace(choice)) return;
+        if (!settings.AdaptiveEnabled || !settings.LearnFromChoices || string.IsNullOrWhiteSpace(choice)) return;
 
         settings.PreferenceCounts.TryGetValue(choice, out int count);
         settings.PreferenceCounts[choice] = count + 1;
