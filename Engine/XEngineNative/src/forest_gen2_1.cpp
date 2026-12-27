@@ -126,6 +126,39 @@ class ForestApp {
      }
    }
  }
+ void coniferBough(XMFLOAT3 origin,XMFLOAT3 axis,float scale,unsigned seed,XMFLOAT4 foliage){
+   // A primary bough is not a bare stick: it carries layered secondary sprays
+   // distributed around its full length, with crossed needle fans for volume.
+   XMVECTOR A=XMVector3Normalize(XMLoadFloat3(&axis));
+   XMVECTOR ref=fabsf(XMVectorGetY(A))<0.82f?XMVectorSet(0,1,0,0):XMVectorSet(1,0,0,0);
+   XMVECTOR S=XMVector3Normalize(XMVector3Cross(A,ref));
+   XMVECTOR U=XMVector3Normalize(XMVector3Cross(S,A));
+   XMFLOAT3 side,up;XMStoreFloat3(&side,S);XMStoreFloat3(&up,U);
+   for(int level=0;level<5;level++){
+     float t=0.20f+level*0.145f;
+     XMFLOAT3 anchor{origin.x+axis.x*t,origin.y+axis.y*t,origin.z+axis.z*t};
+     float taper=(1.0f-t*0.48f)*scale;
+     for(int radial=0;radial<4;radial++){
+       float angle=XM_2PI*(radial+0.5f*(level&1))/4.0f+0.17f*hashf(seed+level*71+radial*19);
+       float ca=cosf(angle),sa=sinf(angle);
+       XMFLOAT3 radialDir{side.x*ca+up.x*sa,side.y*ca+up.y*sa,side.z*ca+up.z*sa};
+       float len=(0.42f+0.12f*hashf(seed+level*37+radial*13))*taper;
+       XMFLOAT3 twigTip{
+         anchor.x+axis.x*len*0.24f+radialDir.x*len,
+         anchor.y+axis.y*len*0.24f+radialDir.y*len,
+         anchor.z+axis.z*len*0.24f+radialDir.z*len
+       };
+       XMFLOAT3 twigAxis{twigTip.x-anchor.x,twigTip.y-anchor.y,twigTip.z-anchor.z};
+       XMFLOAT4 shade=foliage;
+       float variation=0.78f+0.34f*hashf(seed+level*113+radial*31);
+       shade.x*=variation;shade.y*=variation;shade.z*=variation;
+       smoothTube(anchor,twigTip,0.027f*scale,0.004f*scale,5,shade);
+       needleSprig(anchor,twigAxis,0.78f*taper,seed+level*991+radial*127,shade);
+       XMFLOAT3 end{anchor.x+twigAxis.x*0.72f,anchor.y+twigAxis.y*0.72f,anchor.z+twigAxis.z*0.72f};
+       needleSprig(end,twigAxis,0.54f*taper,seed+level*577+radial*83,shade);
+     }
+   }
+ }
  void ellipsoid(XMFLOAT3 c,XMFLOAT3 r,int slices,int stacks,XMFLOAT4 color){
    for(int y=0;y<stacks;y++){
      float v0=-XM_PIDIV2+XM_PI*y/stacks,v1=-XM_PIDIV2+XM_PI*(y+1)/stacks;
@@ -179,7 +212,7 @@ class ForestApp {
                         sinf(angle+XM_PIDIV2)*(0.30f+0.06f*q)*scale+axis.z*0.22f};
          XMFLOAT3 shootTip{origin.x+shoot.x,origin.y+shoot.y,origin.z+shoot.z};
          smoothTube(origin,shootTip,0.040f*scale,0.008f*scale,5,green2);
-         needleSprig(origin,shoot,0.82f*scale,seed+tier*311+j*17+q*7,foliage);
+         coniferBough(origin,shoot,0.82f*scale,seed+tier*311+j*17+q*7,foliage);
          XMFLOAT3 side{-sinf(angle)*0.055f*scale,0,cosf(angle)*0.055f*scale};
          XMFLOAT3 sa{origin.x+side.x,origin.y+0.055f*scale,origin.z+side.z};
          XMFLOAT3 sb{origin.x-side.x,origin.y+0.055f*scale,origin.z-side.z};
