@@ -1,0 +1,296 @@
+#include <windows.h>
+#include <d3d11.h>
+#include <d3dcompiler.h>
+#include <dxgi.h>
+#include <wrl/client.h>
+#include <chrono>
+#include <string>
+#include <sstream>
+
+#pragma comment(lib, "d3d11.lib")
+#pragma comment(lib, "dxgi.lib")
+#pragma comment(lib, "d3dcompiler.lib")
+
+using Microsoft::WRL::ComPtr;
+
+struct Constants {
+    float time;
+    float width;
+    float height;
+    float padding;
+};
+
+class Renderer {
+public:
+    bool Initialize(HWND window) {
+        window_ = window;
+        RECT rc{};
+        GetClientRect(window_, &rc);
+        width_ = static_cast<UINT>(rc.right - rc.left);
+        height_ = static_cast<UINT>(rc.bottom - rc.top);
+
+        DXGI_SWAP_CHAIN_DESC swap{};
+        swap.BufferCount = 2;
+        swap.BufferDesc.Width = width_;
+        swap.BufferDesc.Height = height_;
+        swap.BufferDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        swap.BufferDesc.RefreshRate.Numerator = 60;
+        swap.BufferDesc.RefreshRate.Denominator = 1;
+        swap.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+        swap.OutputWindow = window_;
+        swap.SampleDesc.Count = 1;
+        swap.Windowed = TRUE;
+        swap.SwapEffect = DXGI_SWAP_EFFECT_DISCARD;
+
+        D3D_FEATURE_LEVEL requested[] = {
+            D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0,
+            D3D_FEATURE_LEVEL_10_1, D3D_FEATURE_LEVEL_10_0
+        };
+        D3D_FEATURE_LEVEL obtained{};
+        HRESULT hr = D3D11CreateDeviceAndSwapChain(
+            nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0,
+            requested, ARRAYSIZE(requested), D3D11_SDK_VERSION,
+            &swap, &swapChain_, &device_, &obtained, &context_);
+
+        if (hr == E_INVALIDARG) {
+            hr = D3D11CreateDeviceAndSwapChain(
+                nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0,
+                requested + 1, ARRAYSIZE(requested) - 1, D3D11_SDK_VERSION,
+                &swap, &swapChain_, &device_, &obtained, &context_);
+        }
+        if (FAILED(hr)) {
+            hr = D3D11CreateDeviceAndSwapChain(
+                nullptr, D3D_DRIVER_TYPE_WARP, nullptr, 0,
+                requested + 1, ARRAYSIZE(requested) - 1, D3D11_SDK_VERSION,
+                &swap, &swapChain_, &device_, &obtained, &context_);
+            usingWarp_ = SUCCEEDED(hr);
+        }
+        if (FAILED(hr)) return Fail(L"Не удалось создать D3D11 device/swap chain.", hr);
+
+        featureLevel_ = obtained;
+        if (!CreateRenderTarget()) return false;
+        if (!CreateShaders()) return false;
+        if (!CreateConstants()) return false;
+
+        start_ = std::chrono::steady_clock::now();
+        return true;
+    }
+
+    void Render() {
+        if (!context_ || !renderTarget_ || width_ == 0 || height_ == 0) return;
+
+        const auto now = std::chrono::steady_clock::now();
+        const float seconds = std::chrono::duration<float>(now - start_).count();
+        Constants data{ seconds, static_cast<float>(width_), static_cast<float>(height_), 0.0f };
+        context_->UpdateSubresource(constants_.Get(), 0, nullptr, &data, 0, 0);
+
+        ID3D11RenderTargetView* target = renderTarget_.Get();
+        context_->OMSetRenderTargets(1, &target, nullptr);
+        D3D11_VIEWPORT viewport{ 0.0f, 0.0f, static_cast<float>(width_), static_cast<float>(height_), 0.0f, 1.0f };
+        context_->RSSetViewports(1, &viewport);
+        context_->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        context_->VSSetShader(vertexShader_.Get(), nullptr, 0);
+        context_->PSSetShader(pixelShader_.Get(), nullptr, 0);
+        ID3D11Buffer* cb = constants_.Get();
+        context_->PSSetConstantBuffers(0, 1, &cb);
+        context_->Draw(3, 0);
+        swapChain_->Present(1, 0);
+    }
+
+    void Resize(UINT width, UINT height) {
+        if (!swapChain_ || width == 0 || height == 0) return;
+        width_ = width;
+        height_ = height;
+        context_->OMSetRenderTargets(0, nullptr, nullptr);
+        renderTarget_.Reset();
+        if (SUCCEEDED(swapChain_->ResizeBuffers(0, width_, height_, DXGI_FORMAT_UNKNOWN, 0))) {
+            CreateRenderTarget();
+        }
+    }
+
+    std::wstring AdapterName() const {
+        ComPtr<IDXGIDevice> dxgiDevice;
+        ComPtr<IDXGIAdapter> adapter;
+        DXGI_ADAPTER_DESC desc{};
+        if (FAILED(device_.As(&dxgiDevice)) ||
+            FAILED(dxgiDevice->GetAdapter(&adapter)) ||
+            FAILED(adapter->GetDesc(&desc))) return L"не определён";
+        return desc.Description;
+    }
+
+    std::wstring Status() const {
+        std::wstringstream out;
+        out << L"X-Engine Lab | Direct3D 11 | " << AdapterName()
+            << L" | Feature Level " << FeatureLevelName(featureLevel_)
+            << (usingWarp_ ? L" | WARP fallback" : L" | Hardware");
+        return out.str();
+    }
+
+private:
+    bool Fail(const wchar_t* message, HRESULT hr) {
+        wchar_t buffer[256]{};
+        swprintf_s(buffer, L"%s\nHRESULT: 0x%08X", message, static_cast<unsigned>(hr));
+        MessageBoxW(window_, buffer, L"X-Engine Lab", MB_ICONERROR);
+        return false;
+    }
+
+    bool CreateRenderTarget() {
+        ComPtr<ID3D11Texture2D> backBuffer;
+        HRESULT hr = swapChain_->GetBuffer(0, IID_PPV_ARGS(&backBuffer));
+        if (FAILED(hr)) return Fail(L"Не удалось получить back buffer.", hr);
+        hr = device_->CreateRenderTargetView(backBuffer.Get(), nullptr, &renderTarget_);
+        return SUCCEEDED(hr) || Fail(L"Не удалось создать Render Target View.", hr);
+    }
+
+    bool CreateShaders() {
+        static const char* shader = R"(
+cbuffer Frame : register(b0) { float time; float width; float height; float padding; };
+struct VSOut { float4 position : SV_POSITION; float2 uv : TEXCOORD0; };
+VSOut VSMain(uint id : SV_VertexID) {
+    VSOut o;
+    float2 p = float2((id << 1) & 2, id & 2);
+    o.position = float4(p * float2(2.0, -2.0) + float2(-1.0, 1.0), 0.0, 1.0);
+    o.uv = p;
+    return o;
+}
+float hash11(float p) { return frac(sin(p * 127.1) * 43758.5453); }
+float4 PSMain(VSOut input) : SV_TARGET {
+    float2 uv = input.uv;
+    float2 centered = (uv - 0.5) * float2(width / max(height, 1.0), 1.0);
+    float3 top = float3(0.018, 0.025, 0.075);
+    float3 bottom = float3(0.035, 0.10, 0.19);
+    float3 color = lerp(top, bottom, uv.y);
+    float glow = exp(-dot(centered - float2(0.20, 0.12), centered - float2(0.20, 0.12)) * 5.0);
+    color += float3(0.035, 0.12, 0.24) * glow;
+    [unroll] for (int i = 0; i < 42; ++i) {
+        float fi = (float)i;
+        float x = hash11(fi + 1.0);
+        float y0 = hash11(fi + 91.0);
+        float speed = 0.025 + hash11(fi + 181.0) * 0.075;
+        float y = frac(y0 + time * speed);
+        float sway = sin(time * (0.35 + hash11(fi + 271.0)) + fi) * 0.012;
+        float2 delta = (uv - float2(frac(x + sway), y)) * float2(width / max(height, 1.0), 1.0);
+        float radius = 0.0015 + hash11(fi + 361.0) * 0.0025;
+        float particle = 1.0 - smoothstep(radius, radius * 2.8, length(delta));
+        color += float3(0.20, 0.55, 1.0) * particle * (0.35 + 0.65 * sin(time * 2.0 + fi));
+    }
+    return float4(saturate(color), 1.0);
+}
+)";
+
+        ComPtr<ID3DBlob> vs, ps, errors;
+        HRESULT hr = D3DCompile(shader, strlen(shader), "XEngineLab.hlsl", nullptr, nullptr,
+            "VSMain", "vs_4_0", D3DCOMPILE_ENABLE_STRICTNESS, 0, &vs, &errors);
+        if (FAILED(hr)) return ShaderFail(L"Vertex shader", errors.Get(), hr);
+        errors.Reset();
+        hr = D3DCompile(shader, strlen(shader), "XEngineLab.hlsl", nullptr, nullptr,
+            "PSMain", "ps_4_0", D3DCOMPILE_ENABLE_STRICTNESS, 0, &ps, &errors);
+        if (FAILED(hr)) return ShaderFail(L"Pixel shader", errors.Get(), hr);
+
+        hr = device_->CreateVertexShader(vs->GetBufferPointer(), vs->GetBufferSize(), nullptr, &vertexShader_);
+        if (FAILED(hr)) return Fail(L"Не удалось создать vertex shader.", hr);
+        hr = device_->CreatePixelShader(ps->GetBufferPointer(), ps->GetBufferSize(), nullptr, &pixelShader_);
+        return SUCCEEDED(hr) || Fail(L"Не удалось создать pixel shader.", hr);
+    }
+
+    bool ShaderFail(const wchar_t* stage, ID3DBlob* errors, HRESULT hr) {
+        std::wstring message = stage;
+        message += L" compilation failed.\n";
+        if (errors && errors->GetBufferPointer()) {
+            const char* text = static_cast<const char*>(errors->GetBufferPointer());
+            const int count = MultiByteToWideChar(CP_UTF8, 0, text, -1, nullptr, 0);
+            if (count > 1) {
+                std::wstring wide(static_cast<size_t>(count), L'\0');
+                MultiByteToWideChar(CP_UTF8, 0, text, -1, wide.data(), count);
+                message += wide;
+            }
+        }
+        message += L"\nHRESULT: ";
+        wchar_t code[16]{};
+        swprintf_s(code, L"0x%08X", static_cast<unsigned>(hr));
+        message += code;
+        MessageBoxW(window_, message.c_str(), L"X-Engine Lab", MB_ICONERROR);
+        return false;
+    }
+
+    bool CreateConstants() {
+        D3D11_BUFFER_DESC desc{};
+        desc.ByteWidth = sizeof(Constants);
+        desc.Usage = D3D11_USAGE_DEFAULT;
+        desc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+        HRESULT hr = device_->CreateBuffer(&desc, nullptr, &constants_);
+        return SUCCEEDED(hr) || Fail(L"Не удалось создать constant buffer.", hr);
+    }
+
+    static const wchar_t* FeatureLevelName(D3D_FEATURE_LEVEL level) {
+        switch (level) {
+        case D3D_FEATURE_LEVEL_11_1: return L"11.1";
+        case D3D_FEATURE_LEVEL_11_0: return L"11.0";
+        case D3D_FEATURE_LEVEL_10_1: return L"10.1";
+        case D3D_FEATURE_LEVEL_10_0: return L"10.0";
+        default: return L"unknown";
+        }
+    }
+
+    HWND window_{};
+    UINT width_{}, height_{};
+    bool usingWarp_{ false };
+    D3D_FEATURE_LEVEL featureLevel_{};
+    std::chrono::steady_clock::time_point start_{};
+    ComPtr<ID3D11Device> device_;
+    ComPtr<ID3D11DeviceContext> context_;
+    ComPtr<IDXGISwapChain> swapChain_;
+    ComPtr<ID3D11RenderTargetView> renderTarget_;
+    ComPtr<ID3D11VertexShader> vertexShader_;
+    ComPtr<ID3D11PixelShader> pixelShader_;
+    ComPtr<ID3D11Buffer> constants_;
+};
+
+Renderer renderer;
+
+LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
+    switch (message) {
+    case WM_SIZE:
+        if (wParam != SIZE_MINIMIZED) renderer.Resize(LOWORD(lParam), HIWORD(lParam));
+        return 0;
+    case WM_ERASEBKGND:
+        return 1;
+    case WM_DESTROY:
+        PostQuitMessage(0);
+        return 0;
+    default:
+        return DefWindowProcW(hwnd, message, wParam, lParam);
+    }
+}
+
+int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
+    const wchar_t* className = L"XEngineLabWindow";
+    WNDCLASSEXW wc{ sizeof(wc) };
+    wc.lpfnWndProc = WindowProc;
+    wc.hInstance = instance;
+    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    wc.lpszClassName = className;
+    if (!RegisterClassExW(&wc)) return 1;
+
+    HWND window = CreateWindowExW(0, className, L"X-Engine Lab",
+        WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 1100, 700,
+        nullptr, nullptr, instance, nullptr);
+    if (!window) return 2;
+
+    if (!renderer.Initialize(window)) return 3;
+    SetWindowTextW(window, renderer.Status().c_str());
+    ShowWindow(window, show);
+    UpdateWindow(window);
+
+    MSG msg{};
+    bool running = true;
+    while (running) {
+        while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+            if (msg.message == WM_QUIT) { running = false; break; }
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+        if (running) renderer.Render();
+    }
+    return static_cast<int>(msg.wParam);
+}
