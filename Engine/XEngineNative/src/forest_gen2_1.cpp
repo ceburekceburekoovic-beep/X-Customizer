@@ -268,14 +268,14 @@ class ForestApp {
      }
    }
    // Dense, irregular understory: seedlings, saplings and scattered stones.
-   for(int i=0;i<132;i++){
+   for(int i=0;i<72;i++){
      float z=-8+hashf(i*19+3)*232.0f, side=(i%2)?1.0f:-1.0f;
      float x=side*(5.2f+hashf(i*31+8)*12.5f);
      if(i%4==0) rock(x,z,0.28f+hashf(i*7)*0.82f,i);
      else pine(x,z,0.24f+hashf(i*13)*0.43f,i+500);
    }
    // A second, broken background tree line creates overlapping silhouettes instead of two rows.
-   for(int i=0;i<58;i++){
+   for(int i=0;i<12;i++){
      float z=18.0f+hashf(i*41+91)*214.0f;
      float side=(i%2)?1.0f:-1.0f;
      float x=side*(19.0f+hashf(i*17+5)*18.0f);
