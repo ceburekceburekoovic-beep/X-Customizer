@@ -23,7 +23,7 @@
 using Microsoft::WRL::ComPtr;
 using namespace DirectX;
 
-constexpr wchar_t kVersion[] = L"0.0.3";
+constexpr wchar_t kVersion[] = L"0.0.4";
 constexpr UINT kInstanceCount = 12000;
 constexpr UINT kLatitudeSegments = 8;
 constexpr UINT kLongitudeSegments = 12;
@@ -68,7 +68,7 @@ public:
         ComPtr<IDXGIAdapter> adapter;
         if (SUCCEEDED(device_.As(&dxgi)) && SUCCEEDED(dxgi->GetAdapter(&adapter))) adapter.As(&adapter3_);
 
-        if (!CreateTargets() || !CreateGeometry() || !CreateShaders() || !CreateStates()) return false;
+        if (!CreateTargets() || !CreateGeometry() || !CreateShaders() || !CreateStates() || !CreateGpuQueries()) return false;
         start_ = clock::now();
         lastFrame_ = start_;
         sample_ = start_;
@@ -110,6 +110,7 @@ public:
         XMStoreFloat4x4(&fc.viewProjection, vp);
         fc.time = t;
         context_->UpdateSubresource(frameBuffer_.Get(), 0, nullptr, &fc, 0, 0);
+        BeginGpuTimer();
 
         const float clear[4] = { 0.012f, 0.020f, 0.045f, 1.0f };
         context_->ClearRenderTargetView(rtv_.Get(), clear);
@@ -133,10 +134,12 @@ public:
         context_->VSSetConstantBuffers(0, 1, &cb);
         context_->PSSetConstantBuffers(0, 1, &cb);
         context_->DrawInstanced(vertexCount_, kInstanceCount, 0, 0);
+        EndGpuTimer();
 
         // VSync deliberately disabled: this is an uncapped performance experiment.
         HRESULT hr = swap_->Present(0, 0);
         if (FAILED(hr)) { healthy_ = false; Error(L"Present завершился ошибкой.", hr); return; }
+        PollGpuTimer();
         UpdateStats();
     }
 
@@ -147,7 +150,7 @@ public:
         if (SUCCEEDED(device_.As(&dxgi)) && SUCCEEDED(dxgi->GetAdapter(&adapter)) && SUCCEEDED(adapter->GetDesc(&desc)))
             gpu = desc.Description;
         std::wstringstream s;
-        s << L"X-Engine Alpha " << kVersion << L" | Sphere Field Stress Test | " << gpu
+        s << L"X-Engine Alpha " << kVersion << L" | Dynamic Lighting + FX Stress Test | " << gpu
           << L" | " << kInstanceCount << L" objects | " << (warp_ ? L"WARP" : L"D3D11");
         return s.str();
     }
@@ -265,16 +268,28 @@ float4 PSMain(VSOut i) : SV_TARGET {
     float3 V = normalize(float3(0.0, 38.0, -55.0) - i.world);
     float3 ambient = i.color * float3(0.19, 0.23, 0.31);
     float3 lighting = ambient;
-    lighting += pointLight(i.world,N,V,float3(-35.0,18.0,28.0),float3(0.25,0.55,1.0),95.0);
-    lighting += pointLight(i.world,N,V,float3(38.0,12.0,105.0),float3(0.12,1.0,0.62),88.0);
-    lighting += pointLight(i.world,N,V,float3(0.0,28.0,190.0),float3(1.0,0.32,0.12),110.0);
-    float fresnel = pow(1.0 - saturate(dot(N,V)), 3.0);
-    float3 color = i.color * lighting + fresnel * float3(0.12,0.30,0.65);
-    float bands = 0.94 + 0.06 * sin(i.world.y*38.0 + i.world.x*2.0);
-    color *= bands;
-    color = lerp(color, float3(0.012,0.025,0.065), i.fog);
-    // Filmic-style inexpensive tone curve keeps highlights from clipping.
+    float t = time;
+    float3 lightA = float3(-28.0 + sin(t*0.72)*24.0, 16.0 + cos(t*0.9)*5.0, 34.0 + cos(t*0.48)*20.0);
+    float3 lightB = float3(30.0 + cos(t*0.55)*22.0, 13.0 + sin(t*0.8)*6.0, 108.0 + sin(t*0.4)*24.0);
+    float3 lightC = float3(sin(t*0.33)*18.0, 26.0 + cos(t*0.65)*7.0, 185.0);
+    float3 lightD = float3(cos(t*0.28)*38.0, 8.0 + sin(t*0.7)*3.0, 68.0);
+    lighting += pointLight(i.world,N,V,lightA,float3(0.22,0.52,1.0),110.0);
+    lighting += pointLight(i.world,N,V,lightB,float3(0.10,1.0,0.56),105.0);
+    lighting += pointLight(i.world,N,V,lightC,float3(1.0,0.24,0.10),130.0);
+    lighting += pointLight(i.world,N,V,lightD,float3(0.72,0.22,1.0),92.0);
+    float ndv = saturate(dot(N,V));
+    float fresnel = pow(1.0 - ndv, 3.2);
+    float pulse = 0.78 + 0.22*sin(t*2.0 + i.world.x*0.07 + i.world.z*0.04);
+    float3 emission = fresnel * float3(0.16,0.38,0.92) * pulse;
+    float3 color = i.color * lighting + emission;
+    float micro = 0.965 + 0.035*sin(i.world.x*7.0 + i.world.y*11.0 + i.world.z*4.0);
+    color *= micro;
+    float rim = pow(1.0 - ndv, 7.0);
+    color += rim * float3(0.08,0.22,0.48);
+    color = lerp(color, float3(0.008,0.018,0.052), i.fog);
+    // Soft highlight compression; emissive rim approximates glow without a blur pass.
     color = color / (1.0 + color);
+    color = pow(saturate(color), 1.0/2.2);
     return float4(color,1);
 }
 )";
@@ -301,6 +316,46 @@ float4 PSMain(VSOut i) : SV_TARGET {
         D3D11_BUFFER_DESC cb{}; cb.ByteWidth=sizeof(FrameConstants); cb.Usage=D3D11_USAGE_DEFAULT; cb.BindFlags=D3D11_BIND_CONSTANT_BUFFER;
         hr=device_->CreateBuffer(&cb,nullptr,&frameBuffer_);
         return SUCCEEDED(hr) || Error(L"Не удалось создать constant buffer.",hr);
+    }
+
+    bool CreateGpuQueries() {
+        D3D11_QUERY_DESC q{};
+        q.Query = D3D11_QUERY_TIMESTAMP_DISJOINT;
+        for (auto& set : gpuQueries_) {
+            HRESULT hr = device_->CreateQuery(&q, &set.disjoint);
+            if (FAILED(hr)) return Error(L"Не удалось создать GPU disjoint query.", hr);
+            q.Query = D3D11_QUERY_TIMESTAMP;
+            hr = device_->CreateQuery(&q, &set.start);
+            if (FAILED(hr)) return Error(L"Не удалось создать GPU start timestamp.", hr);
+            hr = device_->CreateQuery(&q, &set.end);
+            if (FAILED(hr)) return Error(L"Не удалось создать GPU end timestamp.", hr);
+            q.Query = D3D11_QUERY_TIMESTAMP_DISJOINT;
+        }
+        return true;
+    }
+
+    void BeginGpuTimer() {
+        auto& q = gpuQueries_[gpuWrite_];
+        context_->Begin(q.disjoint.Get());
+        context_->End(q.start.Get());
+    }
+
+    void EndGpuTimer() {
+        auto& q = gpuQueries_[gpuWrite_];
+        context_->End(q.end.Get());
+        context_->End(q.disjoint.Get());
+        gpuWrite_ = (gpuWrite_ + 1) % static_cast<UINT>(gpuQueries_.size());
+    }
+
+    void PollGpuTimer() {
+        const UINT read = (gpuWrite_ + 1) % static_cast<UINT>(gpuQueries_.size());
+        auto& q = gpuQueries_[read];
+        D3D11_QUERY_DATA_TIMESTAMP_DISJOINT disjoint{};
+        UINT64 begin = 0, end = 0;
+        if (context_->GetData(q.disjoint.Get(), &disjoint, sizeof(disjoint), 0) != S_OK || disjoint.Disjoint || !disjoint.Frequency) return;
+        if (context_->GetData(q.start.Get(), &begin, sizeof(begin), 0) != S_OK) return;
+        if (context_->GetData(q.end.Get(), &end, sizeof(end), 0) != S_OK || end < begin) return;
+        gpuMs_ = (static_cast<double>(end - begin) * 1000.0) / static_cast<double>(disjoint.Frequency);
     }
 
     bool CreateStates() {
@@ -348,7 +403,7 @@ float4 PSMain(VSOut i) : SV_TARGET {
         std::wstringstream s;
         s<<L"X-Engine Alpha "<<kVersion<<L" | "<<std::fixed<<std::setprecision(1)<<fps_
          <<L" FPS | "<<avgMs_<<L" ms | p95 "<<p95_<<L" ms | 1% low "<<low1_
-         <<L" | CPU "<<cpu_<<L"% | RAM "<<std::setprecision(0)<<ram_
+         <<L" | GPU "<<gpuMs_<<L" ms | CPU "<<cpu_<<L"% | RAM "<<std::setprecision(0)<<ram_
          <<L" MB | VRAM "<<vram_<<L"/"<<budget_<<L" MB | "<<kInstanceCount<<L" instances";
         SetWindowTextW(hwnd_,s.str().c_str());
     }
@@ -365,7 +420,7 @@ float4 PSMain(VSOut i) : SV_TARGET {
     bool Error(const wchar_t* msg,HRESULT hr) {
         wchar_t code[64]{}; swprintf_s(code,L"\nHRESULT: 0x%08X",static_cast<unsigned>(hr));
         std::wstring full=msg; full+=code;
-        MessageBoxW(hwnd_,full.c_str(),L"X-Engine 0.0.3",MB_ICONERROR); return false;
+        MessageBoxW(hwnd_,full.c_str(),L"X-Engine 0.0.4",MB_ICONERROR); return false;
     }
 
     HWND hwnd_{}; UINT width_{},height_{},vertexCount_{};
@@ -380,7 +435,10 @@ float4 PSMain(VSOut i) : SV_TARGET {
     clock::time_point start_{},lastFrame_{},sample_{};
     std::array<double,kFrameHistory> history_{}; size_t historyWrite_{},historyCount_{}; unsigned frames_{};
     ULONGLONG previousCpu_{};
-    double fps_{},avgMs_{},p95_{},low1_{},cpu_{},ram_{},vram_{},budget_{};
+    double fps_{},avgMs_{},p95_{},low1_{},gpuMs_{},cpu_{},ram_{},vram_{},budget_{};
+    struct GpuQuerySet { ComPtr<ID3D11Query> disjoint, start, end; };
+    std::array<GpuQuerySet,4> gpuQueries_{};
+    UINT gpuWrite_{};
 };
 
 BenchRenderer renderer;
@@ -391,7 +449,7 @@ LRESULT CALLBACK WndProc(HWND h,UINT m,WPARAM w,LPARAM l) {
     return DefWindowProcW(h,m,w,l);
 }
 int WINAPI wWinMain(HINSTANCE inst,HINSTANCE,PWSTR,int show) {
-    const wchar_t* cls=L"XEngineBench03";
+    const wchar_t* cls=L"XEngineBench04";
     WNDCLASSEXW wc{sizeof(wc)}; wc.lpfnWndProc=WndProc; wc.hInstance=inst; wc.hCursor=LoadCursorW(nullptr,IDC_ARROW); wc.lpszClassName=cls;
     if(!RegisterClassExW(&wc)) return 1;
     HWND h=CreateWindowExW(0,cls,L"X-Engine Alpha 0.0.2",WS_OVERLAPPEDWINDOW,CW_USEDEFAULT,CW_USEDEFAULT,1280,800,nullptr,nullptr,inst,nullptr);
