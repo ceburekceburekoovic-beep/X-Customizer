@@ -48,6 +48,15 @@ jobs:
           Compress-Archive -Path "$pkg/*" -DestinationPath "dist/X-Engine-Photo-Winter-Forest-Alpha-0.3-win-x64.zip" -Force
           if ((Get-Item "dist/X-Engine-Photo-Winter-Forest-Alpha-0.3-win-x64.zip").Length -lt 30000) { throw "ZIP too small" }
           if (!(Test-Path "$pkg/WinterForest.jpg")) { throw "Bundled photo missing" }
+      - name: Smoke test application startup
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path "$pkg/X-Engine-Living-Winter-Forest.exe").Path
+          $proc = Start-Process -FilePath $exe -WorkingDirectory (Resolve-Path $pkg).Path -PassThru
+          Start-Sleep -Seconds 4
+          $proc.Refresh()
+          if ($proc.HasExited) { throw "Application exited during startup with code $($proc.ExitCode)" }
+          Stop-Process -Id $proc.Id -Force
       - name: Verify offline runtime source
         shell: pwsh
         run: |
