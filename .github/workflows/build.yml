@@ -89,8 +89,8 @@ jobs:
             "Status: experimental alpha; VSync disabled; 12000 instanced cubes"
             "Built from commit: $env:GITHUB_SHA"
           ) | Set-Content "$release/BUILD_INFO.txt" -Encoding UTF8
-          if (-not (Test-Path "$release/XEngineBench.exe")) { throw "X-Engine executable missing from release folder." }
-      - name: Upload versioned X-Engine Alpha 0.0.2
+          if (-not (Test-Path "$release/XEngineLab.exe")) { throw "X-Engine executable missing from release folder." }
+      - name: Upload versioned X-Engine Alpha 0.0.1
         uses: actions/upload-artifact@v4
         with:
           name: X-Engine-Alpha-0.0.2-win-x64
