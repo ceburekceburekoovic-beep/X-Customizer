@@ -162,16 +162,76 @@ static bool validate(const Document& d,std::vector<Diagnostic>& ds){
     if(worlds!=1)ds.push_back({1,1,"Файл должен содержать ровно один блок world"});
     return ds.empty();
 }
+static void jsonString(std::ostream& out,const std::string& value){
+    out<<'"';
+    for(unsigned char c:value){
+        switch(c){case '"':out<<"\\\"";break;case '\\':out<<"\\\\";break;case '\n':out<<"\\n";break;case '\r':out<<"\\r";break;case '\t':out<<"\\t";break;
+        default:if(c<0x20){const char* h="0123456789abcdef";out<<"\\u00"<<h[c>>4]<<h[c&15];}else out<<static_cast<char>(c);}
+    }
+    out<<'"';
+}
+static void writeValueJson(std::ostream& out,const Value& v){
+    const char* kind=v.type==Value::Call?"call":v.type==Value::Tuple?"tuple":"atom";
+    out<<"{\"kind\":\""<<kind<<"\"";
+    if(v.type==Value::Call){out<<",\"name\":";jsonString(out,v.text);}
+    else if(v.type==Value::Atom){out<<",\"text\":";jsonString(out,v.text);}
+    out<<",\"args\":[";
+    for(size_t i=0;i<v.args.size();++i){
+        if(i)out<<',';
+        out<<"{\"name\":";
+        jsonString(out,i<v.argNames.size()?v.argNames[i]:std::string{});
+        out<<",\"value\":";
+        writeValueJson(out,v.args[i]);
+        out<<'}';
+    }
+    out<<"]}";
+}
+static void writeStatementsJson(std::ostream& out,const std::vector<Statement>& statements){
+    out<<'[';
+    for(size_t i=0;i<statements.size();++i){
+        if(i)out<<',';
+        const auto& s=statements[i];
+        if(s.assignment){
+            out<<"{\"kind\":\"property\",\"name\":";jsonString(out,s.name);
+            out<<",\"value\":";writeValueJson(out,s.value);out<<'}';
+        }else{
+            out<<"{\"kind\":\"block\",\"name\":";jsonString(out,s.name);
+            out<<",\"label\":";jsonString(out,s.label);
+            out<<",\"children\":";writeStatementsJson(out,s.children);out<<'}';
+        }
+    }
+    out<<']';
+}
+static bool writeXir(const std::string& path,const Document& d){
+    std::ofstream out(path,std::ios::binary);
+    if(!out)return false;
+    out<<"{\n  \"format\": \"XIR\",\n  \"format_version\": 1,\n  \"source_version\": ";
+    jsonString(out,d.version);
+    out<<",\n  \"worlds\": ";
+    writeStatementsJson(out,d.statements);
+    out<<"\n}\n";
+    return static_cast<bool>(out);
+}
 static std::string readFile(const std::string&p){std::ifstream f(p,std::ios::binary);if(!f)return{};std::ostringstream s;s<<f.rdbuf();return s.str();}
 }
 int main(int argc,char**argv){
     using namespace x3d;
-    if(argc<2){std::cout<<"X3D Compiler 0.1\nUsage: x3dc <scene.x3dscene> [--validate]\n";return 2;}
-    std::string path=argv[1],src=readFile(path);
+    if(argc<2){std::cout<<"X3D Compiler 0.2\nUsage: x3dc <scene.x3dscene> [--validate] [--emit-xir output.xir]\n";return 2;}
+    std::string path=argv[1],emitPath;
+    for(int i=2;i<argc;++i){
+        std::string arg=argv[i];
+        if(arg=="--validate")continue;
+        if(arg=="--emit-xir"&&i+1<argc){emitPath=argv[++i];continue;}
+        std::cerr<<"error: unknown or incomplete option: "<<arg<<"\n";return 2;
+    }
+    std::string src=readFile(path);
     if(src.empty()){std::cerr<<"error: cannot read file or file is empty: "<<path<<"\n";return 2;}
     Parser p(src);Document d=p.parse();std::vector<Diagnostic> ds=p.diagnostics();if(ds.empty())validate(d,ds);
     for(const auto&e:ds)std::cerr<<path<<":"<<e.line<<":"<<e.column<<": error: "<<e.message<<"\n";
     if(!ds.empty()){std::cerr<<"X3D validation failed: "<<ds.size()<<" error(s)\n";return 1;}
-    std::cout<<"X3D validation passed\nVersion: "<<d.version<<"\nWorld blocks: "<<d.statements.size()<<"\nScene syntax tree built successfully.\n";
+    if(!emitPath.empty()&&!writeXir(emitPath,d)){std::cerr<<"error: cannot write XIR output: "<<emitPath<<"\n";return 2;}
+    std::cout<<"X3D validation passed\nVersion: "<<d.version<<"\nWorld blocks: "<<d.statements.size()<<"\n";
+    if(!emitPath.empty())std::cout<<"XIR written: "<<emitPath<<"\n";
+    else std::cout<<"Scene syntax tree built successfully.\n";
     return 0;
 }
