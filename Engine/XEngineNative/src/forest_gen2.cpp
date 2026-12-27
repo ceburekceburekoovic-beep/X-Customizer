@@ -109,12 +109,12 @@ class ForestApp {
    }
    // Dense radial boughs. Each tier has individually tapered branches and
    // overlapping needle masses, rather than a single flat polygon cone.
-   const int tiers=8;
+   const int tiers=scale<0.65f?5:8;
    for(int tier=0;tier<tiers;tier++){
      float t=float(tier)/(tiers-1);
      float y=h*(0.19f+t*0.70f);
      float reach=(2.65f*(1.0f-t*0.79f))*scale;
-     int branches=10+(tier%2)*2;
+     int branches=scale<0.65f?(6+(tier%2)*2):(10+(tier%2)*2);
      for(int j=0;j<branches;j++){
        float a=XM_2PI*(j+0.5f*(tier%2))/branches+0.12f*hashf(seed+tier*101+j*17);
        float jitter=0.82f+0.32f*hashf(seed*7+tier*53+j*29);
