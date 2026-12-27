@@ -1,6 +1,12 @@
 name: X-Engine Real Forest Experimental Build
 
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'Engine/XEngineNative/**'
+      - 'Engine/X3D/**'
+      - '.github/workflows/xengine-real-forest.yml'
   push:
     branches: [xengine-real-forest-0.1]
     paths:
