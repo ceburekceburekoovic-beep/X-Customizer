@@ -27,6 +27,19 @@ struct Vertex { XMFLOAT3 p,n; XMFLOAT4 c; };
 struct Snow { XMFLOAT4 pSize, phase; };
 struct Frame { XMFLOAT4X4 vp; XMFLOAT4X4 view; XMFLOAT4 cameraPos; float time; float pad[3]; };
 static float hashf(unsigned x){ x^=x>>16; x*=0x7feb352d; x^=x>>15; x*=0x846ca68b; x^=x>>16; return (x&0xffffff)/16777215.0f; }
+static float smooth01(float t){ return t*t*(3.0f-2.0f*t); }
+static float valueNoise(float x,float z){
+ int ix=(int)floorf(x), iz=(int)floorf(z);
+ float fx=smooth01(x-ix), fz=smooth01(z-iz);
+ auto h=[](int a,int b){ unsigned u=(unsigned)a*73856093u^(unsigned)b*19349663u; return hashf(u); };
+ float a=h(ix,iz),b=h(ix+1,iz),c=h(ix,iz+1),d=h(ix+1,iz+1);
+ return (a+(b-a)*fx)*(1-fz)+(c+(d-c)*fx)*fz;
+}
+static float groundHeight(float x,float z){
+ float broad=(valueNoise(x*0.055f,z*0.055f)-0.5f)*0.82f;
+ float fine=(valueNoise(x*0.21f+17.0f,z*0.21f-9.0f)-0.5f)*0.18f;
+ return -0.34f+broad+fine;
+}
 
 class ForestApp {
  using clock=std::chrono::steady_clock;
@@ -186,10 +199,16 @@ class ForestApp {
      }
    }
    smoothTube({x,h*0.76f,z},{x+0.015f*scale,h*1.08f,z-0.012f*scale},0.09f*scale,0.003f*scale,8,green3);
-   for(int i=0;i<(distant?3:5);i++){
-     float yy=h*(0.79f+i*0.045f),rr=(0.42f-i*0.075f)*scale;
-     ellipsoid({x,yy,z},{rr,0.30f*scale,rr},12,5,(i%2)?green2:green3);
-     ellipsoid({x,yy+0.12f*scale,z},{rr*0.74f,0.065f*scale,rr*0.74f},12,3,snow);
+   // Irregular terminal leader and short upper whorls replace the old stacked balls.
+   for(int k=0;k<7;k++){
+     float a=XM_2PI*k/7.0f+hashf(seed+k*17)*0.28f;
+     float y=h*(0.76f+0.035f*(k%3));
+     XMFLOAT3 root{x+cosf(a)*0.035f*scale,y,z+sinf(a)*0.035f*scale};
+     XMFLOAT3 tip{x+cosf(a)*(0.58f+0.12f*hashf(seed+k*29))*scale,
+                  y-0.22f*scale,
+                  z+sinf(a)*(0.58f+0.12f*hashf(seed+k*29))*scale};
+     smoothTube(root,tip,0.035f*scale,0.004f*scale,5,green2);
+     needleSprig(root,{tip.x-root.x,tip.y-root.y,tip.z-root.z},0.58f*scale,seed+900+k,green3);
    }
  }
 
@@ -202,9 +221,23 @@ class ForestApp {
    }
  }
  void buildScene(){
-   vertices.reserve(3600000);
+   vertices.reserve(5200000);
    XMFLOAT4 snowGround{0.56f,0.68f,0.77f,1}, road{0.22f,0.34f,0.43f,1}, track{0.36f,0.48f,0.55f,1};
-   quad({-42,-0.25f,-18},{-42,-0.25f,250},{42,-0.25f,250},{42,-0.25f,-18},snowGround);
+   // Continuous rolling snow terrain: a dense height field with broad drifts and fine undulation.
+   // The old single flat quad made every tree appear to sit on a tabletop.
+   const int terrainX=92,terrainZ=250;
+   const float terrainW=84.0f,terrainD=268.0f;
+   for(int iz=0;iz<terrainZ;iz++){
+     float z0=-18.0f+terrainD*iz/terrainZ,z1=-18.0f+terrainD*(iz+1)/terrainZ;
+     for(int ix=0;ix<terrainX;ix++){
+       float x0=-42.0f+terrainW*ix/terrainX,x1=-42.0f+terrainW*(ix+1)/terrainX;
+       auto point=[](float x,float z){return XMFLOAT3{x,groundHeight(x,z),z};};
+       XMFLOAT3 a=point(x0,z0),b=point(x0,z1),c=point(x1,z1),d=point(x1,z0);
+       float n=valueNoise(x0*0.16f,z0*0.16f);
+       XMFLOAT4 col{0.53f+0.11f*n,0.64f+0.12f*n,0.73f+0.13f*n,1};
+       tri(a,b,c,col);tri(a,c,d,col);
+     }
+   }
    // A gently bending path made from many joined snow panels.
    for(int i=0;i<34;i++){
      float z0=-12+i*7.8f,z1=z0+8.0f;
@@ -228,12 +261,32 @@ class ForestApp {
        if(row%2==0) pine(side*(16.0f+hashf(seed++)*5.0f),z+4.0f,0.82f+hashf(seed++)*0.6f,seed++);
      }
    }
-   // Small snow-loaded saplings and faceted rocks fill the foreground.
-   for(int i=0;i<86;i++){
-     float z=-6+hashf(i*19+3)*218.0f, side=(i%2)?1.0f:-1.0f;
-     float x=side*(4.8f+hashf(i*31+8)*5.5f);
-     if(i%3==0) rock(x,z,0.35f+hashf(i*7)*0.8f,i);
-     else pine(x,z,0.28f+hashf(i*13)*0.36f,i+500);
+   // Dense, irregular understory: seedlings, saplings and scattered stones.
+   for(int i=0;i<132;i++){
+     float z=-8+hashf(i*19+3)*232.0f, side=(i%2)?1.0f:-1.0f;
+     float x=side*(5.2f+hashf(i*31+8)*12.5f);
+     if(i%4==0) rock(x,z,0.28f+hashf(i*7)*0.82f,i);
+     else pine(x,z,0.24f+hashf(i*13)*0.43f,i+500);
+   }
+   // A second, broken background tree line creates overlapping silhouettes instead of two rows.
+   for(int i=0;i<58;i++){
+     float z=18.0f+hashf(i*41+91)*214.0f;
+     float side=(i%2)?1.0f:-1.0f;
+     float x=side*(19.0f+hashf(i*17+5)*18.0f);
+     pine(x,z,0.66f+hashf(i*23+7)*0.58f,3000u+i);
+   }
+   // Fallen trunks and exposed roots break the repeated vertical rhythm.
+   for(int i=0;i<9;i++){
+     float z=12.0f+i*23.0f, x=((i%2)?1.0f:-1.0f)*(7.5f+hashf(i*77)*2.5f);
+     float len=3.8f+hashf(i*13)*2.4f, yaw=0.35f+hashf(i*29)*0.55f;
+     XMFLOAT3 a{x,0.18f,z},b{x+cosf(yaw)*len,0.10f,z+sinf(yaw)*len};
+     smoothTube(a,b,0.24f,0.10f,12,{0.16f,0.085f,0.052f,1});
+     for(int k=0;k<4;k++){
+       float t=0.22f+k*0.18f;
+       XMFLOAT3 p{a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,a.z+(b.z-a.z)*t};
+       XMFLOAT3 q{p.x+(k%2?0.7f:-0.8f),p.y+0.45f,p.z+(k%2?-0.5f:0.6f)};
+       smoothTube(p,q,0.075f,0.008f,6,{0.12f,0.065f,0.04f,1});
+     }
    }
    // Warm lanterns: dark posts, glowing amber housings and snow caps.
    for(int i=0;i<18;i++){
@@ -273,10 +326,15 @@ float4 PSMain(O i):SV_TARGET{
  float rough=lerp(0.82,0.34,saturate(i.c.r*0.9));
  float spec=pow(saturate(dot(N,H)),lerp(18.0,72.0,1.0-rough))*0.16;
  float noise=hashNoise(floor(i.w*float3(31,57,31)));
- float3 base=i.c.rgb*(0.94+(noise-0.5)*0.055);
- float3 lit=base*(0.20+0.28*hemi+0.74*diffuse)+spec;
+ float macro=hashNoise(floor(i.w*float3(3.7,5.1,3.7)));
+ float fine=hashNoise(i.w*float3(73.0,91.0,73.0));
+ float grain=(noise-0.5)*0.075+(macro-0.5)*0.10+(fine-0.5)*0.025;
+ float3 base=i.c.rgb*(0.93+grain);
+ float3 lit=base*(0.24+0.31*hemi+0.78*diffuse)+spec;
  float rim=pow(1-saturate(dot(N,V)),3.0);
- lit+=rim*float3(0.25,0.42,0.58)*0.20;
+ lit+=rim*float3(0.20,0.31,0.40)*0.10;
+ // Subtle cool skylight and warmer direct sun produce more natural color separation.
+ lit+=base*float3(0.055,0.075,0.10)*hemi;
  float snowMask=saturate((N.y-0.12)*2.4)*step(0.60,base.r);
  lit=lerp(lit,lit*float3(1.05,1.09,1.13),snowMask*0.12);
  float sparkle=pow(saturate(sin(i.w.x*19+i.w.z*11+i.w.y*31+time*0.3)),24)*step(0.62,base.r);
@@ -382,8 +440,8 @@ float4 PSMain(O i):SV_TARGET{float r=dot(i.uv,i.uv);float a=(1-smoothstep(0.22,1
  void render(){
    auto now=clock::now();double dt=std::chrono::duration<double,std::milli>(now-last).count();last=now;if(dt>0&&dt<5000){times[ti]=dt;ti=(ti+1)%times.size();tc=std::min(tc+1,times.size());}
    elapsed=std::chrono::duration<float>(now-start).count();
-   float camX=sinf(elapsed*0.12f)*0.65f;
-   XMMATRIX viewM=XMMatrixLookAtLH(XMVectorSet(camX,4.7f,-12.5f,1),XMVectorSet(0,3.4f,38,1),XMVectorSet(0,1,0,0));
+   float camX=sinf(elapsed*0.075f)*0.38f;
+   XMMATRIX viewM=XMMatrixLookAtLH(XMVectorSet(camX,5.15f,-13.5f,1),XMVectorSet(0,5.0f,43,1),XMVectorSet(0,1,0,0));
    XMMATRIX proj=XMMatrixPerspectiveFovLH(XMConvertToRadians(66),float(width)/float(height),0.1f,360);
    Frame f{};XMStoreFloat4x4(&f.vp,XMMatrixTranspose(viewM*proj));XMStoreFloat4x4(&f.view,XMMatrixTranspose(viewM));f.cameraPos=XMFLOAT4(camX,4.7f,-12.5f,1);f.time=elapsed;ctx->UpdateSubresource(cb.Get(),0,nullptr,&f,0,0);
    const float clear[4]={0.055f,0.105f,0.17f,1};ctx->ClearRenderTargetView(rtv.Get(),clear);ctx->ClearDepthStencilView(dsv.Get(),D3D11_CLEAR_DEPTH,1,0);
