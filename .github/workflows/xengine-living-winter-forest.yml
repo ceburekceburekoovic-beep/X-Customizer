@@ -13,6 +13,15 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Download photo asset at build time (not at runtime)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "assets/winter-forest" | Out-Null
+          $url = "https://images.unsplash.com/photo-1771429674439-9c2fb7f88d3b?auto=format&fit=crop&w=1280&q=78&fm=jpg"
+          Invoke-WebRequest -Uri $url -OutFile "assets/winter-forest/WinterForest.jpg"
+          $bytes = [IO.File]::ReadAllBytes("assets/winter-forest/WinterForest.jpg")
+          if ($bytes.Length -lt 10000 -or $bytes[0] -ne 0xFF -or $bytes[1] -ne 0xD8) { throw "WinterForest.jpg is not a valid JPEG" }
+          if ($bytes.Length -gt 2000000) { throw "WinterForest.jpg unexpectedly large" }
       - name: Configure
         run: cmake -S Engine/XEngineNative -B build/living-forest -A x64
       - name: Build
@@ -29,13 +38,14 @@ jobs:
       - name: Package
         shell: pwsh
         run: |
-          $pkg = "dist/X-Engine-Photo-Winter-Forest-Alpha-0.2"
+          $pkg = "dist/X-Engine-Photo-Winter-Forest-Alpha-0.3"
           New-Item -ItemType Directory -Force -Path $pkg | Out-Null
           Copy-Item "build/living-forest/Release/XEngineLivingWinterForest.exe" "$pkg/X-Engine-Living-Winter-Forest.exe"
+          Copy-Item "assets/winter-forest/WinterForest.jpg" "$pkg/WinterForest.jpg"
           Copy-Item "Engine/X3D/Package/START_LIVING_WINTER_FOREST.bat" "$pkg/START.bat"
           Copy-Item "Engine/X3D/Package/LIVING_WINTER_FOREST_README_RU.md" "$pkg/README_RU.md"
-          @("X-Engine Photo Winter Forest Alpha 0.2","Windows x64","Direct3D 11","Build: $env:GITHUB_SHA","Photo-based forest with local branch sway, cursor response, and procedural snowfall.") | Set-Content "$pkg/BUILD_INFO.txt" -Encoding UTF8
-          Compress-Archive -Path "$pkg/*" -DestinationPath "dist/X-Engine-Photo-Winter-Forest-Alpha-0.2-win-x64.zip" -Force
+          @("X-Engine Offline Photo Winter Forest Alpha 0.3","Windows x64","Direct3D 11","Build: $env:GITHUB_SHA","Photo-based forest with local branch sway, cursor response, and procedural snowfall.") | Set-Content "$pkg/BUILD_INFO.txt" -Encoding UTF8
+          Compress-Archive -Path "$pkg/*" -DestinationPath "dist/X-Engine-Photo-Winter-Forest-Alpha-0.3-win-x64.zip" -Force
           if ((Get-Item "dist/X-Engine-Photo-Winter-Forest-Alpha-0.2-win-x64.zip").Length -lt 20000) { throw "ZIP too small" }
       - uses: actions/upload-artifact@v4
         with:
