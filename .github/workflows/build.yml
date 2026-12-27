@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [alpha-0.5.0, alpha-0.6.0, 1.0.0, 1.0.1, 1.0.2, 1.0.3, 1.1.0, 1.2.0, 1.3.0]
+    branches: [alpha-0.5.0, alpha-0.6.0, 1.0.0, 1.0.1, 1.0.2, 1.0.3, 1.1.0, 1.2.0, 1.3.0, 1.4.0-shell-lab]
   pull_request:
     branches: [alpha-0.5.0, 1.0.0, 1.0.1, 1.0.2, 1.0.3, 1.1.0, 1.2.0, 1.3.0]
   workflow_dispatch:
@@ -16,6 +16,10 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+      - name: Build native X-Engine D3D11 prototype
+        run: |
+          cmake -S Engine/XEngineNative -B build/XEngineNative -A x64
+          cmake --build build/XEngineNative --config Release
       - name: Restore
         run: dotnet restore X-Customizer.csproj
       - name: Build Release
@@ -70,6 +74,12 @@ jobs:
           $bytes = (Get-ChildItem publish -Recurse -File | Measure-Object -Property Length -Sum).Sum
           Write-Host ("Published payload: {0:N0} bytes ({1:N2} MB)" -f $bytes, ($bytes / 1MB))
           if ($bytes -lt 20MB) { throw "Release package must contain at least 20 MB of real app content and bundled assets." }
+      - name: Upload X-Engine Lab prototype
+        uses: actions/upload-artifact@v4
+        with:
+          name: X-Engine-Lab-win-x64
+          path: build/XEngineNative/Release/XEngineLab.exe
+          if-no-files-found: error
       - name: Upload Windows app
         uses: actions/upload-artifact@v4
         with:
