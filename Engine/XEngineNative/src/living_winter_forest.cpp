@@ -135,7 +135,7 @@ class LivingForest {
      for(int k=0;k<5;k++){float t=.12f+k*.17f;float sx=b.x+(ex-b.x)*t,sy=b.y+(ey-b.y)*t+.012f;float cap=b.snow*(.55f+.45f*hash((int)i*9+k));quad(sx-.018f,sy,sx+.018f,sy+cap*.16f,.005f,.86f,.93f,.98f);}
    }
    // Falling snow particles.
-   if(snowEnabled)for(auto &f:flakes){f.x+=f.vx*dt+sin(time*1.3f+f.y*9)*dt*.025f;f.y+=f.vy*dt;f.life-=dt*.025f;if(f.y<-.98f||f.life<=0){f.x=hash((int)(time*3000+&f-&flakes[0]))*2-1;f.y=1.05f;f.life=1;}quad(f.x-f.size,f.y-f.size,f.x+f.size,f.y+f.size,-.02f,.88f,.95f,1,.85f);}
+   if(snowEnabled)for(auto &f:flakes){f.x+=f.vx*dt+sin(time*1.3f+f.y*9)*dt*.025f;f.y+=f.vy*dt;f.life-=dt*.025f;if(f.y<-.98f||f.life<=0){f.x=hash((int)(time*3000+(float)(&f-flakes.data())))*2-1;f.y=1.05f;f.life=1;}quad(f.x-f.size,f.y-f.size,f.x+f.size,f.y+f.size,-.02f,.88f,.95f,1,.85f);}
    // Foreground snow drift / soft atmospheric haze.
    for(int i=0;i<5;i++){float y=-.65f+i*.025f;quad(-1,y,1,y+.018f,-.1f,.88f,.93f,.96f,.12f);}
  }
