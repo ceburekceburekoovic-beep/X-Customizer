@@ -23,8 +23,8 @@
 using Microsoft::WRL::ComPtr;
 using namespace DirectX;
 
-constexpr wchar_t kVersion[] = L"0.0.2";
-constexpr UINT kInstanceCount = 12000;
+constexpr wchar_t kVersion[] = L"0.0.3";
+constexpr UINT kInstanceCount = 12000;\nconstexpr UINT kLatitudeSegments = 8;\nconstexpr UINT kLongitudeSegments = 12;
 constexpr UINT kFrameHistory = 240;
 
 struct Vertex { XMFLOAT3 position; XMFLOAT3 normal; };
@@ -101,8 +101,8 @@ public:
         const float t = std::chrono::duration<float>(now - start_).count();
         XMMATRIX view = XMMatrixLookAtLH(XMVectorSet(0.0f, 34.0f, -44.0f, 1.0f),
             XMVectorSet(0.0f, 0.0f, 105.0f, 1.0f), XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f));
-        XMMATRIX projection = XMMatrixPerspectiveFovLH(XMConvertToRadians(58.0f),
-            static_cast<float>(width_) / static_cast<float>(height_), 0.1f, 500.0f);
+        XMMATRIX projection = XMMatrixPerspectiveFovLH(XMConvertToRadians(62.0f),
+            static_cast<float>(width_) / static_cast<float>(height_), 0.1f, 650.0f);
         XMMATRIX vp = XMMatrixTranspose(view * projection);
         FrameConstants fc{};
         XMStoreFloat4x4(&fc.viewProjection, vp);
@@ -145,7 +145,7 @@ public:
         if (SUCCEEDED(device_.As(&dxgi)) && SUCCEEDED(dxgi->GetAdapter(&adapter)) && SUCCEEDED(adapter->GetDesc(&desc)))
             gpu = desc.Description;
         std::wstringstream s;
-        s << L"X-Engine Alpha " << kVersion << L" | Instanced 3D Lab | " << gpu
+        s << L"X-Engine Alpha " << kVersion << L" | Sphere Field Stress Test | " << gpu
           << L" | " << kInstanceCount << L" objects | " << (warp_ ? L"WARP" : L"D3D11");
         return s.str();
     }
@@ -173,21 +173,25 @@ private:
     }
 
     bool CreateGeometry() {
-        const XMFLOAT3 p[] = {
-            {-0.5f,-0.5f,-0.5f},{-0.5f,0.5f,-0.5f},{0.5f,0.5f,-0.5f},{-0.5f,-0.5f,-0.5f},{0.5f,0.5f,-0.5f},{0.5f,-0.5f,-0.5f},
-            {-0.5f,-0.5f,0.5f},{0.5f,-0.5f,0.5f},{0.5f,0.5f,0.5f},{-0.5f,-0.5f,0.5f},{0.5f,0.5f,0.5f},{-0.5f,0.5f,0.5f},
-            {-0.5f,-0.5f,-0.5f},{-0.5f,-0.5f,0.5f},{-0.5f,0.5f,0.5f},{-0.5f,-0.5f,-0.5f},{-0.5f,0.5f,0.5f},{-0.5f,0.5f,-0.5f},
-            {0.5f,-0.5f,-0.5f},{0.5f,0.5f,0.5f},{0.5f,-0.5f,0.5f},{0.5f,-0.5f,-0.5f},{0.5f,0.5f,-0.5f},{0.5f,0.5f,0.5f},
-            {-0.5f,0.5f,-0.5f},{-0.5f,0.5f,0.5f},{0.5f,0.5f,0.5f},{-0.5f,0.5f,-0.5f},{0.5f,0.5f,0.5f},{0.5f,0.5f,-0.5f},
-            {-0.5f,-0.5f,-0.5f},{0.5f,-0.5f,0.5f},{-0.5f,-0.5f,0.5f},{-0.5f,-0.5f,-0.5f},{0.5f,-0.5f,-0.5f},{0.5f,-0.5f,0.5f}
-        };
+        // Shared UV-sphere mesh: much more vertex work per instance than the 12-triangle cube in 0.0.2.
         std::vector<Vertex> vertices;
-        vertices.reserve(ARRAYSIZE(p));
-        for (size_t i = 0; i < ARRAYSIZE(p); i += 3) {
-            XMVECTOR a = XMLoadFloat3(&p[i]), b = XMLoadFloat3(&p[i+1]), c = XMLoadFloat3(&p[i+2]);
-            XMVECTOR n = XMVector3Normalize(XMVector3Cross(b-a, c-a));
-            XMFLOAT3 normal{}; XMStoreFloat3(&normal, n);
-            vertices.push_back({p[i], normal}); vertices.push_back({p[i+1], normal}); vertices.push_back({p[i+2], normal});
+        vertices.reserve(kLatitudeSegments * kLongitudeSegments * 6);
+        auto point = [](float latitude, float longitude) {
+            const float ring = std::sin(latitude);
+            return XMFLOAT3(ring * std::cos(longitude), std::cos(latitude), ring * std::sin(longitude));
+        };
+        for (UINT y = 0; y < kLatitudeSegments; ++y) {
+            const float v0 = XM_PI * static_cast<float>(y) / kLatitudeSegments;
+            const float v1 = XM_PI * static_cast<float>(y + 1) / kLatitudeSegments;
+            for (UINT x = 0; x < kLongitudeSegments; ++x) {
+                const float u0 = XM_2PI * static_cast<float>(x) / kLongitudeSegments;
+                const float u1 = XM_2PI * static_cast<float>(x + 1) / kLongitudeSegments;
+                const XMFLOAT3 p00 = point(v0, u0), p01 = point(v0, u1);
+                const XMFLOAT3 p10 = point(v1, u0), p11 = point(v1, u1);
+                // Triangle winding is outward; normals are the unit-sphere positions.
+                vertices.push_back({p00, p00}); vertices.push_back({p01, p01}); vertices.push_back({p10, p10});
+                vertices.push_back({p10, p10}); vertices.push_back({p01, p01}); vertices.push_back({p11, p11});
+            }
         }
         vertexCount_ = static_cast<UINT>(vertices.size());
         D3D11_BUFFER_DESC vd{}; vd.ByteWidth = static_cast<UINT>(vertices.size()*sizeof(Vertex));
@@ -199,12 +203,12 @@ private:
         std::vector<Instance> instances; instances.reserve(kInstanceCount);
         for (UINT i=0; i<kInstanceCount; ++i) {
             const UINT col = i % 120, row = i / 120;
-            const float x = (static_cast<float>(col)-59.5f)*1.8f;
-            const float z = 4.0f + static_cast<float>(row)*2.1f;
-            const float y = 0.4f + 0.35f*std::sin(static_cast<float>(i)*0.37f);
-            const float scale = 0.45f + 0.28f*(0.5f+0.5f*std::sin(static_cast<float>(i)*0.19f));
-            const float hue = static_cast<float>(i%7)/6.0f;
-            XMFLOAT4 color(0.12f+0.08f*hue, 0.35f+0.28f*(1.0f-hue), 0.55f+0.35f*hue, 0);
+            const float x = (static_cast<float>(col)-59.5f)*1.65f;
+            const float z = 5.0f + static_cast<float>(row)*2.15f;
+            const float y = 0.8f + 0.65f*std::sin(static_cast<float>(i)*0.37f);
+            const float scale = 0.52f + 0.20f*(0.5f+0.5f*std::sin(static_cast<float>(i)*0.19f));
+            const float hue = static_cast<float>(i%11)/10.0f;
+            XMFLOAT4 color(0.12f+0.18f*hue, 0.28f+0.38f*(1.0f-hue), 0.48f+0.45f*hue, 0);
             instances.push_back({XMFLOAT4(x,y,z,scale), XMFLOAT4(color.x,color.y,color.z,static_cast<float>(i)*0.17f)});
         }
         D3D11_BUFFER_DESC id{}; id.ByteWidth = static_cast<UINT>(instances.size()*sizeof(Instance));
@@ -221,31 +225,59 @@ struct VSIn {
     float3 position : POSITION; float3 normal : NORMAL;
     float4 positionScale : INSTANCEPOS; float4 colorPhase : COLOR;
 };
-struct VSOut { float4 position : SV_POSITION; float3 normal : NORMAL; float3 color : COLOR; float fog : TEXCOORD0; };
+struct VSOut {
+    float4 position : SV_POSITION;
+    float3 world : TEXCOORD0;
+    float3 normal : NORMAL;
+    float3 color : COLOR;
+    float fog : TEXCOORD1;
+};
 VSOut VSMain(VSIn v) {
     VSOut o;
-    float a = time * 0.22 + v.colorPhase.w;
+    float a = time * 0.28 + v.colorPhase.w;
     float s = sin(a), c = cos(a);
     float3 local = v.position * v.positionScale.w;
     float3 rotated = float3(local.x*c-local.z*s, local.y, local.x*s+local.z*c);
     float3 world = v.positionScale.xyz + rotated;
+    world.y += sin(time*1.35 + v.colorPhase.w + world.x*0.035) * 0.20;
     o.position = mul(viewProjection, float4(world,1));
+    o.world = world;
     o.normal = normalize(float3(v.normal.x*c-v.normal.z*s, v.normal.y, v.normal.x*s+v.normal.z*c));
     o.color = v.colorPhase.rgb;
-    o.fog = saturate((world.z-35.0)/190.0);
+    o.fog = saturate((world.z-30.0)/220.0);
     return o;
 }
+float3 pointLight(float3 world, float3 normal, float3 viewDir, float3 lightPos, float3 lightColor, float radius) {
+    float3 delta = lightPos - world;
+    float distanceToLight = length(delta);
+    float3 L = delta / max(distanceToLight, 0.001);
+    float attenuation = saturate(1.0 - distanceToLight / radius);
+    attenuation *= attenuation;
+    float diffuse = saturate(dot(normal, L));
+    float3 H = normalize(L + viewDir);
+    float specular = pow(saturate(dot(normal, H)), 28.0) * 0.65;
+    return lightColor * (diffuse * 0.85 + specular) * attenuation;
+}
 float4 PSMain(VSOut i) : SV_TARGET {
-    float3 lightDir = normalize(float3(-0.45,0.85,-0.35));
-    float diffuse = saturate(dot(normalize(i.normal),lightDir));
-    float light = 0.24 + diffuse*0.76;
-    float3 color = i.color * light;
-    color = lerp(color, float3(0.025,0.055,0.11), i.fog);
+    float3 N = normalize(i.normal);
+    float3 V = normalize(float3(0.0, 38.0, -55.0) - i.world);
+    float3 ambient = i.color * float3(0.19, 0.23, 0.31);
+    float3 lighting = ambient;
+    lighting += pointLight(i.world,N,V,float3(-35.0,18.0,28.0),float3(0.25,0.55,1.0),95.0);
+    lighting += pointLight(i.world,N,V,float3(38.0,12.0,105.0),float3(0.12,1.0,0.62),88.0);
+    lighting += pointLight(i.world,N,V,float3(0.0,28.0,190.0),float3(1.0,0.32,0.12),110.0);
+    float fresnel = pow(1.0 - saturate(dot(N,V)), 3.0);
+    float3 color = i.color * lighting + fresnel * float3(0.12,0.30,0.65);
+    float bands = 0.94 + 0.06 * sin(i.world.y*38.0 + i.world.x*2.0);
+    color *= bands;
+    color = lerp(color, float3(0.012,0.025,0.065), i.fog);
+    // Filmic-style inexpensive tone curve keeps highlights from clipping.
+    color = color / (1.0 + color);
     return float4(color,1);
 }
 )";
         ComPtr<ID3DBlob> vs, ps, errors;
-        HRESULT hr = D3DCompile(source, strlen(source), "XEngine02.hlsl", nullptr, nullptr,
+        HRESULT hr = D3DCompile(source, strlen(source), "XEngine03.hlsl", nullptr, nullptr,
             "VSMain", "vs_4_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &vs, &errors);
         if (FAILED(hr)) return ShaderError(L"Vertex shader", errors.Get(), hr);
         errors.Reset();
@@ -331,7 +363,7 @@ float4 PSMain(VSOut i) : SV_TARGET {
     bool Error(const wchar_t* msg,HRESULT hr) {
         wchar_t code[64]{}; swprintf_s(code,L"\nHRESULT: 0x%08X",static_cast<unsigned>(hr));
         std::wstring full=msg; full+=code;
-        MessageBoxW(hwnd_,full.c_str(),L"X-Engine 0.0.2",MB_ICONERROR); return false;
+        MessageBoxW(hwnd_,full.c_str(),L"X-Engine 0.0.3",MB_ICONERROR); return false;
     }
 
     HWND hwnd_{}; UINT width_{},height_{},vertexCount_{};
@@ -357,7 +389,7 @@ LRESULT CALLBACK WndProc(HWND h,UINT m,WPARAM w,LPARAM l) {
     return DefWindowProcW(h,m,w,l);
 }
 int WINAPI wWinMain(HINSTANCE inst,HINSTANCE,PWSTR,int show) {
-    const wchar_t* cls=L"XEngineBench02";
+    const wchar_t* cls=L"XEngineBench03";
     WNDCLASSEXW wc{sizeof(wc)}; wc.lpfnWndProc=WndProc; wc.hInstance=inst; wc.hCursor=LoadCursorW(nullptr,IDC_ARROW); wc.lpszClassName=cls;
     if(!RegisterClassExW(&wc)) return 1;
     HWND h=CreateWindowExW(0,cls,L"X-Engine Alpha 0.0.2",WS_OVERLAPPEDWINDOW,CW_USEDEFAULT,CW_USEDEFAULT,1280,800,nullptr,nullptr,inst,nullptr);
