@@ -23,7 +23,7 @@
 using Microsoft::WRL::ComPtr;
 using namespace DirectX;
 
-constexpr wchar_t kVersion[] = L"0.0.5";
+constexpr wchar_t kVersion[] = L"0.0.6";
 constexpr UINT kInstanceCount = 12000;
 constexpr UINT kLatitudeSegments = 8;
 constexpr UINT kLongitudeSegments = 12;
@@ -79,6 +79,8 @@ public:
 
     bool Healthy() const { return healthy_; }
     void ToggleBloom() { bloomEnabled_ = !bloomEnabled_; }
+    void ToggleCinematicFx() { cinematicFxEnabled_ = !cinematicFxEnabled_; }
+    void CopyStats() { CopyStatsToClipboard(); }
 
     void Resize(UINT w, UINT h) {
         if (!swap_ || !w || !h) return;
@@ -112,6 +114,7 @@ public:
         FrameConstants fc{};
         XMStoreFloat4x4(&fc.viewProjection, vp);
         fc.time = t;
+        fc.pad[0] = cinematicFxEnabled_ ? 1.0f : 0.0f;
         context_->UpdateSubresource(frameBuffer_.Get(), 0, nullptr, &fc, 0, 0);
         BeginGpuTimer();
 
@@ -332,12 +335,32 @@ float4 PSMain(VSOut i) : SV_TARGET {
     bool CreateBloom() {
         static const char* src = R"SHADER(
 Texture2D A:register(t0); Texture2D B:register(t1); SamplerState S:register(s0);
+cbuffer Frame:register(b0){row_major float4x4 viewProjection;float time;float3 fxFlags;};
 struct O { float4 p:SV_POSITION; float2 uv:TEXCOORD0; };
 O VS(uint id:SV_VertexID){ O o; float2 p=float2((id<<1)&2,id&2); o.uv=float2(p.x,1-p.y); o.p=float4(p*float2(2,-2)+float2(-1,1),0,1); return o; }
 float4 Extract(O i):SV_TARGET { float3 c=A.Sample(S,i.uv).rgb; float l=max(c.r,max(c.g,c.b)); return float4(c*saturate((l-0.72)*2.2),1); }
 float4 BlurX(O i):SV_TARGET { float2 d=float2(0.0025,0); float3 c=A.Sample(S,i.uv).rgb*0.40; c+=(A.Sample(S,i.uv+d).rgb+A.Sample(S,i.uv-d).rgb)*0.24; c+=(A.Sample(S,i.uv+d*2).rgb+A.Sample(S,i.uv-d*2).rgb)*0.06; return float4(c,1); }
 float4 BlurY(O i):SV_TARGET { float2 d=float2(0,0.004); float3 c=A.Sample(S,i.uv).rgb*0.40; c+=(A.Sample(S,i.uv+d).rgb+A.Sample(S,i.uv-d).rgb)*0.24; c+=(A.Sample(S,i.uv+d*2).rgb+A.Sample(S,i.uv-d*2).rgb)*0.06; return float4(c,1); }
-float4 Composite(O i):SV_TARGET { float3 base=A.Sample(S,i.uv).rgb; float3 glow=B.Sample(S,i.uv).rgb; return float4(base+glow*0.65,1); }
+float hash21(float2 p){p=frac(p*float2(123.34,456.21));p+=dot(p,p+45.32);return frac(p.x*p.y);}
+float4 Composite(O i):SV_TARGET {
+ float2 uv=i.uv; float2 centered=uv-0.5; float edge=dot(centered,centered);
+ float aberration=fxFlags.x*0.0018*smoothstep(0.08,0.42,edge);
+ float3 base;
+ base.r=A.Sample(S,uv+float2(aberration,0)).r;
+ base.g=A.Sample(S,uv).g;
+ base.b=A.Sample(S,uv-float2(aberration,0)).b;
+ float3 glow=B.Sample(S,uv).rgb;
+ float3 color=base+glow*0.72;
+ if(fxFlags.x>0.5){
+   float vignette=1.0-smoothstep(0.12,0.48,edge)*0.34;
+   color*=vignette;
+   float luma=dot(color,float3(0.2126,0.7152,0.0722));
+   color*=lerp(float3(0.94,0.98,1.04),float3(1.035,1.005,0.97),saturate(luma*1.35));
+   float grain=(hash21(floor(uv*float2(1280,720))+floor(time*24.0))-0.5)*0.018;
+   color+=grain;
+ }
+ return float4(saturate(color),1);
+}
 )SHADER";
         ComPtr<ID3DBlob> vs, ps, err;
         HRESULT hr=D3DCompile(src,strlen(src),"XEngineBloom.hlsl",nullptr,nullptr,"VS","vs_4_0",D3DCOMPILE_OPTIMIZATION_LEVEL3,0,&vs,&err);
@@ -463,9 +486,37 @@ float4 Composite(O i):SV_TARGET { float3 base=A.Sample(S,i.uv).rgb; float3 glow=
         std::wstringstream s;
         s<<L"X-Engine Alpha "<<kVersion<<L" | "<<std::fixed<<std::setprecision(1)<<fps_
          <<L" FPS | "<<avgMs_<<L" ms | p95 "<<p95_<<L" ms | 1% low "<<low1_
-         <<L" | Bloom "<<(bloomEnabled_?L"ON":L"OFF")<<L" | GPU "<<gpuMs_<<L" ms | CPU "<<cpu_<<L"% | RAM "<<std::setprecision(0)<<ram_
+         <<L" | Bloom "<<(bloomEnabled_?L"ON":L"OFF")<<L" | FX "<<(cinematicFxEnabled_?L"ON":L"OFF")<<L" | GPU "<<gpuMs_<<L" ms | CPU "<<cpu_<<L"% | RAM "<<std::setprecision(0)<<ram_
          <<L" MB | VRAM "<<vram_<<L"/"<<budget_<<L" MB | "<<kInstanceCount<<L" instances";
         SetWindowTextW(hwnd_,s.str().c_str());
+    }
+
+    void CopyStatsToClipboard() {
+        DXGI_ADAPTER_DESC desc{};
+        std::wstring gpu=L"Unknown";
+        ComPtr<IDXGIDevice> dxgi; ComPtr<IDXGIAdapter> adapter;
+        if(SUCCEEDED(device_.As(&dxgi)) && SUCCEEDED(dxgi->GetAdapter(&adapter)) && SUCCEEDED(adapter->GetDesc(&desc))) gpu=desc.Description;
+        std::wstringstream out;
+        out<<L"X-Engine Alpha "<<kVersion<<L" benchmark\r\n"
+           <<L"GPU: "<<gpu<<L"\r\n"
+           <<std::fixed<<std::setprecision(2)
+           <<L"FPS: "<<fps_<<L"\r\nFrame time avg: "<<avgMs_<<L" ms\r\n"
+           <<L"p95: "<<p95_<<L" ms\r\n1% low: "<<low1_<<L" FPS\r\n"
+           <<L"GPU time: "<<gpuMs_<<L" ms\r\nCPU (process): "<<cpu_<<L"%\r\n"
+           <<L"RAM (process): "<<ram_<<L" MB\r\nVRAM usage/budget: "<<vram_<<L"/"<<budget_<<L" MB\r\n"
+           <<L"Instances: "<<kInstanceCount<<L"\r\nBloom: "<<(bloomEnabled_?L"ON":L"OFF")
+           <<L"\r\nCinematic FX: "<<(cinematicFxEnabled_?L"ON":L"OFF")<<L"\r\n";
+        const std::wstring value=out.str();
+        if(!OpenClipboard(hwnd_)) return;
+        EmptyClipboard();
+        const SIZE_T bytes=(value.size()+1)*sizeof(wchar_t);
+        HGLOBAL memory=GlobalAlloc(GMEM_MOVEABLE,bytes);
+        if(memory){
+            void* ptr=GlobalLock(memory);
+            if(ptr){memcpy(ptr,value.c_str(),bytes);GlobalUnlock(memory);if(!SetClipboardData(CF_UNICODETEXT,memory))GlobalFree(memory);}
+            else GlobalFree(memory);
+        }
+        CloseClipboard();
     }
 
     bool ShaderError(const wchar_t* stage,ID3DBlob* errors,HRESULT hr) {
@@ -480,11 +531,11 @@ float4 Composite(O i):SV_TARGET { float3 base=A.Sample(S,i.uv).rgb; float3 glow=
     bool Error(const wchar_t* msg,HRESULT hr) {
         wchar_t code[64]{}; swprintf_s(code,L"\nHRESULT: 0x%08X",static_cast<unsigned>(hr));
         std::wstring full=msg; full+=code;
-        MessageBoxW(hwnd_,full.c_str(),L"X-Engine 0.0.4",MB_ICONERROR); return false;
+        MessageBoxW(hwnd_,full.c_str(),L"X-Engine 0.0.6",MB_ICONERROR); return false;
     }
 
     HWND hwnd_{}; UINT width_{},height_{},vertexCount_{};
-    bool healthy_{true},warp_{},bloomEnabled_{true};
+    bool healthy_{true},warp_{},bloomEnabled_{true},cinematicFxEnabled_{true};
     D3D_FEATURE_LEVEL featureLevel_{};
     ComPtr<ID3D11Device> device_; ComPtr<ID3D11DeviceContext> context_; ComPtr<IDXGISwapChain> swap_;
     ComPtr<IDXGIAdapter3> adapter3_;
@@ -507,14 +558,16 @@ LRESULT CALLBACK WndProc(HWND h,UINT m,WPARAM w,LPARAM l) {
     if(m==WM_SIZE){if(w!=SIZE_MINIMIZED) renderer.Resize(LOWORD(l),HIWORD(l));return 0;}
     if(m==WM_ERASEBKGND)return 1;
     if(m==WM_KEYDOWN && w==VK_F1){renderer.ToggleBloom();return 0;}
+    if(m==WM_KEYDOWN && w==VK_F2){renderer.CopyStats();return 0;}
+    if(m==WM_KEYDOWN && w==VK_F3){renderer.ToggleCinematicFx();return 0;}
     if(m==WM_DESTROY){PostQuitMessage(0);return 0;}
     return DefWindowProcW(h,m,w,l);
 }
 int WINAPI wWinMain(HINSTANCE inst,HINSTANCE,PWSTR,int show) {
-    const wchar_t* cls=L"XEngineBench05";
+    const wchar_t* cls=L"XEngineBench06";
     WNDCLASSEXW wc{sizeof(wc)}; wc.lpfnWndProc=WndProc; wc.hInstance=inst; wc.hCursor=LoadCursorW(nullptr,IDC_ARROW); wc.lpszClassName=cls;
     if(!RegisterClassExW(&wc)) return 1;
-    HWND h=CreateWindowExW(0,cls,L"X-Engine Alpha 0.0.5",WS_OVERLAPPEDWINDOW,CW_USEDEFAULT,CW_USEDEFAULT,1280,800,nullptr,nullptr,inst,nullptr);
+    HWND h=CreateWindowExW(0,cls,L"X-Engine Alpha 0.0.6",WS_OVERLAPPEDWINDOW,CW_USEDEFAULT,CW_USEDEFAULT,1280,800,nullptr,nullptr,inst,nullptr);
     if(!h)return 2;
     if(!renderer.Initialize(h))return 3;
     ShowWindow(h,show); UpdateWindow(h);
