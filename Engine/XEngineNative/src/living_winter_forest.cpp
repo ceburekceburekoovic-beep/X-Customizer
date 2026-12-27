@@ -83,7 +83,12 @@ class PhotoForest {
         sd.BufferDesc.Format=DXGI_FORMAT_R8G8B8A8_UNORM; sd.BufferUsage=DXGI_USAGE_RENDER_TARGET_OUTPUT;
         sd.OutputWindow=wnd; sd.SampleDesc.Count=1; sd.Windowed=TRUE; sd.SwapEffect=DXGI_SWAP_EFFECT_DISCARD;
         D3D_FEATURE_LEVEL level{};
-        HRESULT hr=D3D11CreateDeviceAndSwapChain(nullptr,D3D_DRIVER_TYPE_HARDWARE,nullptr,0,nullptr,0,D3D11_SDK_VERSION,&sd,&swap,&device,&level,&context);
+        D3D_FEATURE_LEVEL levels[]={D3D_FEATURE_LEVEL_11_0,D3D_FEATURE_LEVEL_10_1,D3D_FEATURE_LEVEL_10_0};
+        HRESULT hr=D3D11CreateDeviceAndSwapChain(nullptr,D3D_DRIVER_TYPE_HARDWARE,nullptr,0,levels,3,D3D11_SDK_VERSION,&sd,&swap,&device,&level,&context);
+        if (FAILED(hr)) {
+            swap.Reset(); device.Reset(); context.Reset();
+            hr=D3D11CreateDeviceAndSwapChain(nullptr,D3D_DRIVER_TYPE_WARP,nullptr,0,levels,3,D3D11_SDK_VERSION,&sd,&swap,&device,&level,&context);
+        }
         if (FAILED(hr)) return hr;
         ComPtr<ID3D11Texture2D> back; hr=swap->GetBuffer(0,IID_PPV_ARGS(&back)); if (FAILED(hr)) return hr;
         hr=device->CreateRenderTargetView(back.Get(),nullptr,&target); if (FAILED(hr)) return hr;
@@ -201,9 +206,10 @@ public:
         wnd=CreateWindowW(wc.lpszClassName,L"X-Engine Photo Winter Forest",WS_OVERLAPPEDWINDOW,
             CW_USEDEFAULT,CW_USEDEFAULT,(int)width,(int)height,nullptr,nullptr,instance,this);
         if(!wnd) return 1;
-        ShowWindow(wnd,SW_MAXIMIZE);
         HRESULT hr=initD3D();
         if(FAILED(hr)) { MessageBoxW(wnd,L"Не удалось запустить графику или прочитать WinterForest.jpg. Проверь, что фотография лежит рядом с EXE. Подробности: XEngine.log (если файл создан).",L"X-Engine",MB_ICONERROR); DestroyWindow(wnd); return 2; }
+        ShowWindow(wnd,SW_MAXIMIZE);
+        UpdateWindow(wnd);
         previous=std::chrono::steady_clock::now();
         MSG msg{};
         while(running) {
