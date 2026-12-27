@@ -1,0 +1,21 @@
+x3d 0.1;
+world "TemperateOldGrowthForest" {
+ render { api = d3d11; quality = cinematic; tone_mapping = aces; shadows = cascaded; anti_aliasing = taa; reflections = probes; resolution_scale = 1.0; }
+ camera "hero" { position = (2.5m, 2.1m, -10m); look_at = (0m, 4.5m, 16m); fov = 58deg; aperture = 4.0; focus_distance = 18m; }
+ environment { sky = physical_overcast; exposure = 0.92; fog = height_fog(density = 0.009, falloff = 0.22); humidity = 0.82; wind = (1.4m, 0m, 0.6m); }
+ material "bark" { model = pbr; base_color = rgb(0.16, 0.085, 0.052); roughness = 0.94; normal = procedural_bark(scale = 18); }
+ material "needles" { model = pbr; base_color = rgb(0.025, 0.12, 0.075); roughness = 0.82; subsurface = 0.12; sheen = 0.16; }
+ material "moss" { model = pbr; base_color = rgb(0.11, 0.19, 0.075); roughness = 0.98; subsurface = 0.08; }
+ material "soil" { model = pbr; base_color = rgb(0.19, 0.14, 0.095); roughness = 0.96; }
+ terrain "forest_floor" { generator = heightfield(size = (180m, 240m), resolution = 1024); erosion = hydraulic(strength = 0.28); roots = exposed; material = "soil"; seed = 12041; }
+ mesh "old_spruce" { generator = nature.conifer; species = picea_abies; height = 18m; branch_orders = 5; branch_irregularity = 0.34; needle_detail = high; bark_material = "bark"; material = "needles"; seed = 481; }
+ mesh "silver_birch" { generator = nature.broadleaf; species = betula_pendula; height = 15m; branch_orders = 5; leaf_state = summer; bark_material = "bark"; material = "needles"; seed = 482; }
+ scatter "canopy" { source = "old_spruce"; region = terrain_region("forest_floor"); density = 0.12_per_m2; scale = range(0.72, 1.38); clustering = poisson_clusters; avoid = path_region(width = 2.5m); seed = 9101; lod = hybrid; }
+ scatter "birch_groups" { source = "silver_birch"; region = terrain_region("forest_floor"); density = 0.025_per_m2; scale = range(0.78, 1.2); clustering = natural_groups; seed = 9102; lod = hybrid; }
+ scatter "moss_patches" { source = "moss"; placement = surface_scatter; density = 0.6; scale = range(0.2m, 1.4m); seed = 9103; }
+ light "sun" { type = directional; direction = (-0.4, 0.82, -0.3); color_temperature = 5600K; intensity = 2.1; shadows = cascaded; }
+ light "sky_fill" { type = ambient_probe; intensity = 0.38; }
+ effect "canopy_light" { type = screen_space_god_rays; quality = low; }
+ simulate "wind" { type = turbulent_wind; speed = 1.8m_per_s; gusts = natural; affect = ["canopy"]; }
+ simulate "pollen" { type = particles; count = 900; motion = wind_drift; size = range(0.2mm, 0.8mm); }
+}
