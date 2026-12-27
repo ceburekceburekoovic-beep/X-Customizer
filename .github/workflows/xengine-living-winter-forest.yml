@@ -51,8 +51,9 @@ jobs:
       - name: Smoke test application startup
         shell: pwsh
         run: |
-          $exe = (Resolve-Path "$pkg/X-Engine-Living-Winter-Forest.exe").Path
-          $proc = Start-Process -FilePath $exe -WorkingDirectory (Resolve-Path $pkg).Path -PassThru
+          $packageDir = "dist/X-Engine-Photo-Winter-Forest-Alpha-0.3"
+          $exe = (Resolve-Path "$packageDir/X-Engine-Living-Winter-Forest.exe").Path
+          $proc = Start-Process -FilePath $exe -WorkingDirectory (Resolve-Path $packageDir).Path -PassThru
           Start-Sleep -Seconds 4
           $proc.Refresh()
           if ($proc.HasExited) { throw "Application exited during startup with code $($proc.ExitCode)" }
