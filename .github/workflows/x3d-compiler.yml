@@ -1,0 +1,38 @@
+name: X3D Compiler CI
+on:
+  push:
+    branches: [x3d-language-0.1]
+    paths:
+      - 'Engine/X3D/**'
+      - '.github/workflows/x3d-compiler.yml'
+  workflow_dispatch:
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S Engine/X3D -B build -A x64
+      - name: Build
+        run: cmake --build build --config Release
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
+      - name: Prepare package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/X3D-Compiler-0.1 | Out-Null
+          Copy-Item build/Release/x3dc.exe dist/X3D-Compiler-0.1/
+          Copy-Item Engine/X3D/README_RU.md dist/X3D-Compiler-0.1/
+          Copy-Item Engine/X3D/Examples/winter_forest.x3dscene dist/X3D-Compiler-0.1/
+          @'
+          @echo off
+          x3dc.exe winter_forest.x3dscene --validate
+          pause
+          '@ | Set-Content -Encoding ASCII dist/X3D-Compiler-0.1/Проверить-сцену.bat
+      - name: Upload Windows package
+        uses: actions/upload-artifact@v4
+        with:
+          name: X3D-Compiler-0.1-Windows-x64
+          path: dist/X3D-Compiler-0.1/
+          if-no-files-found: error
+          retention-days: 30
