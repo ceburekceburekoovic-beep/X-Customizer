@@ -114,7 +114,7 @@ class ForestApp {
      float t=float(tier)/(tiers-1);
      float y=h*(0.19f+t*0.70f);
      float reach=(2.65f*(1.0f-t*0.79f))*scale;
-     int branches=12+(tier%2)*4;
+     int branches=10+(tier%2)*2;
      for(int j=0;j<branches;j++){
        float a=XM_2PI*(j+0.5f*(tier%2))/branches+0.12f*hashf(seed+tier*101+j*17);
        float jitter=0.82f+0.32f*hashf(seed*7+tier*53+j*29);
@@ -127,8 +127,8 @@ class ForestApp {
        tubeBetween(root,mid,0.105f*scale*(1-t*0.55f),0.052f*scale,7,foliage);
        tubeBetween(mid,tip,0.052f*scale,0.012f*scale,6,foliage);
        // Needle clusters are faceted, overlapping 3D masses with separate snow caps.
-       for(int q=0;q<2;q++){
-         float u=0.43f+q*0.34f;
+       for(int q=0;q<1;q++){
+         float u=0.62f;
          XMFLOAT3 center{x+cosf(a)*len*u,y-droop*u*0.62f+0.07f*scale,z+sinf(a)*len*u};
          float radius=(0.48f-0.18f*t)*scale*(0.86f+0.28f*hashf(seed+j*31+q*13+tier*71));
          ellipsoid(center,{radius*0.76f,radius*0.42f,radius*0.76f},8,4,foliage);
@@ -162,7 +162,7 @@ class ForestApp {
    }
  }
  void buildScene(){
-   vertices.reserve(4200000);
+   vertices.reserve(4600000);
    XMFLOAT4 snowGround{0.56f,0.68f,0.77f,1}, road{0.22f,0.34f,0.43f,1}, track{0.36f,0.48f,0.55f,1};
    quad({-42,-0.25f,-18},{-42,-0.25f,250},{42,-0.25f,250},{42,-0.25f,-18},snowGround);
    // A gently bending path made from many joined snow panels.
