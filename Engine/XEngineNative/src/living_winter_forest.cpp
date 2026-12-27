@@ -164,8 +164,8 @@ class PhotoForest {
     }
 
     void resize(UINT w,UINT h) {
-        if(!w||!h||!swap) return;
-        width=w;height=h; context->OMSetRenderTargets(0,nullptr,nullptr); target.Reset();
+        if(!w||!h) return;
+        width=w;height=h; if(!swap) return; context->OMSetRenderTargets(0,nullptr,nullptr); target.Reset();
         if(SUCCEEDED(swap->ResizeBuffers(0,width,height,DXGI_FORMAT_UNKNOWN,0))) {
             ComPtr<ID3D11Texture2D> back;
             if(SUCCEEDED(swap->GetBuffer(0,IID_PPV_ARGS(&back)))) device->CreateRenderTargetView(back.Get(),nullptr,&target);
