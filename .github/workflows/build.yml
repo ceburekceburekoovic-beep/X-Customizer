@@ -117,6 +117,28 @@ jobs:
           name: X-Engine-Forest-Alpha-0.0.8-win-x64
           path: Releases/0.0.8/**
           if-no-files-found: error
+      - name: Assemble X-Engine Forest Generation 2 Alpha 0.1.0
+        shell: pwsh
+        run: |
+          $release = "Releases/0.1.0"
+          New-Item -ItemType Directory -Force -Path $release | Out-Null
+          Copy-Item "build/XEngineNative/Release/XEngineForestGen2.exe" "$release/XEngineForestGen2.exe" -Force
+          @(
+            "X-Engine Forest Generation 2 Alpha 0.1.0"
+            "Scene: high-detail procedural snowy conifer forest"
+            "Geometry: tapered multi-segment trunks, radial branch tubes, dense 3D needle clusters, layered snow caps and detailed roots"
+            "Renderer: native Win32 + Direct3D 11, Shader Model 4.0"
+            "Target: Windows x64"
+            "Built from commit: $env:GITHUB_SHA"
+          ) | Set-Content "$release/BUILD_INFO.txt" -Encoding UTF8
+          Copy-Item "Engine/XEngineNative/README_FOREST_GEN2_RU.md" "$release/README_RU.md" -Force
+          if (-not (Test-Path "$release/XEngineForestGen2.exe")) { throw "Generation 2 forest executable missing." }
+      - name: Upload X-Engine Forest Generation 2 Alpha 0.1.0
+        uses: actions/upload-artifact@v4
+        with:
+          name: X-Engine-Forest-Gen2-Alpha-0.1.0-win-x64
+          path: Releases/0.1.0/**
+          if-no-files-found: error
       - name: Upload Windows app
         uses: actions/upload-artifact@v4
         with:
