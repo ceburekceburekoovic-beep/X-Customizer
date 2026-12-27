@@ -6,6 +6,9 @@
 #include <wrl/client.h>
 #include <chrono>
 #include <cstring>
+#include <array>
+#include <algorithm>
+#include <vector>
 #include <string>
 #include <sstream>
 #include <iomanip>
@@ -16,6 +19,8 @@
 #pragma comment(lib, "psapi.lib")
 
 using Microsoft::WRL::ComPtr;
+
+constexpr wchar_t kEngineVersion[] = L"0.0.1";
 
 struct Constants {
     float time;
@@ -85,13 +90,28 @@ public:
         if (!CreateConstants()) return false;
 
         start_ = std::chrono::steady_clock::now();
+        diagnosticsSample_ = start_;
+        lastFrameTime_ = start_;
+        FILETIME creation{}, exit{}, kernel{}, user{};
+        if (GetProcessTimes(GetCurrentProcess(), &creation, &exit, &kernel, &user)) {
+            previousCpuSample_ = FileTimeValue(kernel) + FileTimeValue(user);
+        }
         return true;
     }
 
+    bool IsHealthy() const { return healthy_; }
+
     void Render() {
-        if (!context_ || !renderTarget_ || width_ == 0 || height_ == 0) return;
+        if (!healthy_ || !context_ || !renderTarget_ || width_ == 0 || height_ == 0) return;
 
         const auto now = std::chrono::steady_clock::now();
+        const double frameDeltaMs = std::chrono::duration<double, std::milli>(now - lastFrameTime_).count();
+        lastFrameTime_ = now;
+        if (frameDeltaMs > 0.0 && frameDeltaMs < 60000.0) {
+            frameTimesMs_[frameTimeWrite_] = frameDeltaMs;
+            frameTimeWrite_ = (frameTimeWrite_ + 1) % frameTimesMs_.size();
+            frameTimeCount_ = (std::min)(frameTimeCount_ + 1, frameTimesMs_.size());
+        }
         const float seconds = std::chrono::duration<float>(now - start_).count();
         Constants data{ seconds, static_cast<float>(width_), static_cast<float>(height_), 0.0f };
         context_->UpdateSubresource(constants_.Get(), 0, nullptr, &data, 0, 0);
@@ -106,7 +126,12 @@ public:
         ID3D11Buffer* cb = constants_.Get();
         context_->PSSetConstantBuffers(0, 1, &cb);
         context_->Draw(3, 0);
-        swapChain_->Present(1, 0);
+        const HRESULT presentResult = swapChain_->Present(1, 0);
+        if (FAILED(presentResult)) {
+            healthy_ = false;
+            Fail(L"Ошибка вывода кадра (Present). Устройство могло быть отключено или сброшено.", presentResult);
+            return;
+        }
         UpdateDiagnostics();
     }
 
@@ -116,9 +141,13 @@ public:
         height_ = height;
         context_->OMSetRenderTargets(0, nullptr, nullptr);
         renderTarget_.Reset();
-        if (SUCCEEDED(swapChain_->ResizeBuffers(0, width_, height_, DXGI_FORMAT_UNKNOWN, 0))) {
-            CreateRenderTarget();
+        const HRESULT resizeResult = swapChain_->ResizeBuffers(0, width_, height_, DXGI_FORMAT_UNKNOWN, 0);
+        if (FAILED(resizeResult)) {
+            healthy_ = false;
+            Fail(L"Не удалось изменить размер буфера рендеринга.", resizeResult);
+            return;
         }
+        if (!CreateRenderTarget()) healthy_ = false;
     }
 
     std::wstring AdapterName() const {
@@ -133,7 +162,7 @@ public:
 
     std::wstring Status() const {
         std::wstringstream out;
-        out << L"X-Engine Lab | Direct3D 11 | " << AdapterName()
+        out << L"X-Engine Alpha " << kEngineVersion << L" | Direct3D 11 | " << AdapterName()
             << L" | Feature Level " << FeatureLevelName(featureLevel_)
             << (usingWarp_ ? L" | WARP fallback" : L" | Hardware");
         return out.str();
@@ -155,6 +184,7 @@ private:
 
         fps_ = static_cast<double>(framesSinceSample_) / elapsed;
         frameMs_ = framesSinceSample_ ? (elapsed * 1000.0 / framesSinceSample_) : 0.0;
+        CalculateFramePercentiles();
         framesSinceSample_ = 0;
         diagnosticsSample_ = now;
 
@@ -190,10 +220,11 @@ private:
         }
 
         std::wstringstream title;
-        title << L"X-Engine Lab | " << AdapterName()
+        title << L"X-Engine Alpha " << kEngineVersion << L" | " << AdapterName()
               << L" | " << std::fixed << std::setprecision(1)
               << fps_ << L" FPS | " << frameMs_ << L" ms"
-              << L" | CPU " << cpuPercent_ << L"%"
+              << L" | p95 " << p95FrameMs_ << L" ms | 1% low " << onePercentLow_ << L" FPS"
+              << L" | CPU(proc) " << cpuPercent_ << L"%"
               << L" | RAM " << std::setprecision(0) << ramMb_ << L" MB";
         if (hasVramInfo_) {
             title << L" | VRAM " << std::setprecision(0)
@@ -202,6 +233,28 @@ private:
         title << (usingWarp_ ? L" | WARP" : L" | D3D11");
         SetWindowTextW(window_, title.str().c_str());
     }
+    void CalculateFramePercentiles() {
+        if (frameTimeCount_ == 0) {
+            p95FrameMs_ = 0.0;
+            onePercentLow_ = 0.0;
+            return;
+        }
+        std::vector<double> sorted;
+        sorted.reserve(frameTimeCount_);
+        for (size_t i = 0; i < frameTimeCount_; ++i) sorted.push_back(frameTimesMs_[i]);
+        std::sort(sorted.begin(), sorted.end());
+        const size_t p95Index = (std::min)(sorted.size() - 1,
+            static_cast<size_t>(std::ceil(static_cast<double>(sorted.size()) * 0.95)) - 1);
+        p95FrameMs_ = sorted[p95Index];
+
+        const size_t slowCount = (std::max)(static_cast<size_t>(1),
+            static_cast<size_t>(std::ceil(static_cast<double>(sorted.size()) * 0.01)));
+        double slowFrameTotal = 0.0;
+        for (size_t i = sorted.size() - slowCount; i < sorted.size(); ++i) slowFrameTotal += sorted[i];
+        const double slowFrameAverage = slowFrameTotal / static_cast<double>(slowCount);
+        onePercentLow_ = slowFrameAverage > 0.0 ? 1000.0 / slowFrameAverage : 0.0;
+    }
+
     bool Fail(const wchar_t* message, HRESULT hr) {
         wchar_t buffer[256]{};
         swprintf_s(buffer, L"%s\nHRESULT: 0x%08X", message, static_cast<unsigned>(hr));
@@ -312,9 +365,15 @@ float4 PSMain(VSOut input) : SV_TARGET {
     bool usingWarp_{ false };
     D3D_FEATURE_LEVEL featureLevel_{};
     std::chrono::steady_clock::time_point start_{};
-    std::chrono::steady_clock::time_point diagnosticsSample_{ std::chrono::steady_clock::now() };
+    std::chrono::steady_clock::time_point diagnosticsSample_{};
+    std::chrono::steady_clock::time_point lastFrameTime_{};
+    std::array<double, 240> frameTimesMs_{};
+    size_t frameTimeWrite_{};
+    size_t frameTimeCount_{};
     unsigned framesSinceSample_{};
-    double fps_{}, frameMs_{}, cpuPercent_{}, ramMb_{}, vramUsedMb_{}, vramBudgetMb_{};
+    double fps_{}, frameMs_{}, p95FrameMs_{}, onePercentLow_{};
+    double cpuPercent_{}, ramMb_{}, vramUsedMb_{}, vramBudgetMb_{};
+    bool healthy_{ true };
     ULONGLONG previousCpuSample_{};
     bool hasVramInfo_{};
     ComPtr<IDXGIAdapter3> adapter3_;
@@ -371,7 +430,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
-        if (running) renderer.Render();
+        if (running) {
+            renderer.Render();
+            if (!renderer.IsHealthy()) running = false;
+        }
     }
     return static_cast<int>(msg.wParam);
 }

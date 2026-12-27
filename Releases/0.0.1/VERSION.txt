@@ -1,0 +1,5 @@
+X-Engine
+Version=0.0.1
+Channel=Alpha
+Platform=Windows-x64
+Renderer=Direct3D-11
