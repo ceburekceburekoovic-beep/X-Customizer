@@ -1,0 +1,32 @@
+xdl 0.1;
+
+scene "SnowyForest" {
+    render {
+        api = d3d11;
+        quality = high;
+        resolution_scale = 1.0;
+    }
+
+    environment {
+        sky = winter_overcast;
+
+        fog {
+            enabled = true;
+            color = (0.42, 0.55, 0.68);
+            start_m = 48.0;
+            end_m = 223.0;
+        }
+    }
+
+    lighting {
+        sun_direction = (-0.42, 0.84, -0.32);
+        sun_color = (1.0, 0.94, 0.84);
+        intensity = 1.0;
+    }
+
+    particles "snow" {
+        enabled = true;
+        count = 18000;
+        wind = (0.18, 0.0, 0.06);
+    }
+}
