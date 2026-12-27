@@ -1,0 +1,21 @@
+x3d 0.1;
+world "TropicalRockyCoast" {
+ render { api = d3d11; quality = cinematic; tone_mapping = aces; shadows = cascaded; anti_aliasing = taa; reflections = planar_and_probes; resolution_scale = 1.0; }
+ camera "shoreline" { position = (0m, 2.4m, -11m); look_at = (0m, 1.8m, 12m); fov = 63deg; far = 800m; }
+ environment { sky = tropical_clear; sun_elevation = 38deg; humidity = 0.72; fog = marine_haze(density = 0.002); }
+ material "sand" { model = pbr; base_color = rgb(0.72, 0.61, 0.43); roughness = 0.92; normal = fine_sand_ripples(scale = 0.16m); }
+ material "wet_sand" { model = pbr; base_color = rgb(0.39, 0.34, 0.27); roughness = 0.24; }
+ material "ocean" { model = water; base_color = rgb(0.015, 0.24, 0.29); roughness = 0.08; ior = 1.333; absorption = rgb(0.08, 0.025, 0.012); depth_color = rgb(0.005, 0.08, 0.13); }
+ material "limestone" { model = pbr; base_color = rgb(0.47, 0.43, 0.34); roughness = 0.95; normal = eroded_rock(scale = 3); }
+ material "palm_leaf" { model = pbr; base_color = rgb(0.055, 0.24, 0.085); roughness = 0.78; subsurface = 0.16; }
+ terrain "beach" { generator = coastal_dunes; size = (180m, 260m); height = 8m; wind_ripples = true; material = "sand"; seed = 501; }
+ terrain "headland" { generator = eroded_limestone_cliffs; height = 42m; overhangs = true; material = "limestone"; seed = 502; }
+ object "ocean_surface" { generator = water.infinite_ocean; material = "ocean"; waves = gerstner(amplitude = 0.42m, wavelength = 8m, directions = 4); foam = shoreline_and_breakers; refraction = approximate; }
+ mesh "palm" { generator = nature.palm; height = 11m; frond_count = 22; material = "palm_leaf"; trunk_bend = natural; seed = 503; }
+ scatter "palm_grove" { source = "palm"; region = terrain_region("beach"); density = 0.012_per_m2; slope_limit = 18deg; clustering = natural_groups; seed = 504; }
+ scatter "shore_rocks" { source = "limestone"; region = shoreline_band(width = 14m); density = 0.06_per_m2; scale = range(0.2, 2.4); seed = 505; }
+ light "sun" { type = directional; direction = (-0.25, 0.78, -0.42); color_temperature = 5600K; intensity = 3.4; shadows = cascaded; }
+ light "sky_fill" { type = ambient_probe; intensity = 0.48; }
+ effect "sea_spray" { type = particles; count = 1600; emission = breaking_waves; wind = (1.5m, 0m, 0.3m); }
+ effect "water_caustics" { type = projected_caustics; quality = low; }
+}
