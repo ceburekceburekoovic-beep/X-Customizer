@@ -2,7 +2,7 @@ name: X-Engine Five-World Research Build
 
 on:
   push:
-    branches: [xengine-real-forest-0.1, x3d-research-five-worlds-0.1]
+    branches: [xengine-real-forest-0.1, x3d-research-five-worlds-0.1, xengine-forest-canopy-unified-alpha-0.2]
     paths:
       - 'Engine/XEngineNative/**'
       - 'Engine/X3D/**'
