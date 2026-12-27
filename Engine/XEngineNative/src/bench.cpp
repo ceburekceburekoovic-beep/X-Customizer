@@ -23,7 +23,7 @@
 using Microsoft::WRL::ComPtr;
 using namespace DirectX;
 
-constexpr wchar_t kVersion[] = L"0.0.4";
+constexpr wchar_t kVersion[] = L"0.0.5";
 constexpr UINT kInstanceCount = 12000;
 constexpr UINT kLatitudeSegments = 8;
 constexpr UINT kLongitudeSegments = 12;
@@ -68,7 +68,7 @@ public:
         ComPtr<IDXGIAdapter> adapter;
         if (SUCCEEDED(device_.As(&dxgi)) && SUCCEEDED(dxgi->GetAdapter(&adapter))) adapter.As(&adapter3_);
 
-        if (!CreateTargets() || !CreateGeometry() || !CreateShaders() || !CreateStates() || !CreateGpuQueries()) return false;
+        if (!CreateTargets() || !CreateGeometry() || !CreateShaders() || !CreateBloom() || !CreateStates() || !CreateGpuQueries()) return false;
         start_ = clock::now();
         lastFrame_ = start_;
         sample_ = start_;
@@ -318,6 +318,50 @@ float4 PSMain(VSOut i) : SV_TARGET {
         return SUCCEEDED(hr) || Error(L"Не удалось создать constant buffer.",hr);
     }
 
+    bool CreateBloom() {
+        static const char* src = R"SHADER(
+Texture2D A:register(t0); Texture2D B:register(t1); SamplerState S:register(s0);
+struct O { float4 p:SV_POSITION; float2 uv:TEXCOORD0; };
+O VS(uint id:SV_VertexID){ O o; float2 p=float2((id<<1)&2,id&2); o.uv=float2(p.x,1-p.y); o.p=float4(p*float2(2,-2)+float2(-1,1),0,1); return o; }
+float4 Extract(O i):SV_TARGET { float3 c=A.Sample(S,i.uv).rgb; float l=max(c.r,max(c.g,c.b)); return float4(c*saturate((l-0.72)*2.2),1); }
+float4 BlurX(O i):SV_TARGET { float2 d=float2(0.0025,0); float3 c=A.Sample(S,i.uv).rgb*0.40; c+=(A.Sample(S,i.uv+d).rgb+A.Sample(S,i.uv-d).rgb)*0.24; c+=(A.Sample(S,i.uv+d*2).rgb+A.Sample(S,i.uv-d*2).rgb)*0.06; return float4(c,1); }
+float4 BlurY(O i):SV_TARGET { float2 d=float2(0,0.004); float3 c=A.Sample(S,i.uv).rgb*0.40; c+=(A.Sample(S,i.uv+d).rgb+A.Sample(S,i.uv-d).rgb)*0.24; c+=(A.Sample(S,i.uv+d*2).rgb+A.Sample(S,i.uv-d*2).rgb)*0.06; return float4(c,1); }
+float4 Composite(O i):SV_TARGET { float3 base=A.Sample(S,i.uv).rgb; float3 glow=B.Sample(S,i.uv).rgb; return float4(base+glow*0.65,1); }
+)SHADER";
+        ComPtr<ID3DBlob> vs, ps, err;
+        HRESULT hr=D3DCompile(src,strlen(src),"XEngineBloom.hlsl",nullptr,nullptr,"VS","vs_4_0",D3DCOMPILE_OPTIMIZATION_LEVEL3,0,&vs,&err);
+        if(FAILED(hr)) return ShaderError(L"Bloom VS",err.Get(),hr);
+        hr=device_->CreateVertexShader(vs->GetBufferPointer(),vs->GetBufferSize(),nullptr,&bloomVs_); if(FAILED(hr)) return Error(L"Bloom VS create failed.",hr);
+        auto compile=[&](const char* entry,ComPtr<ID3D11PixelShader>& out)->bool { ComPtr<ID3DBlob> b,e; HRESULT h=D3DCompile(src,strlen(src),"XEngineBloom.hlsl",nullptr,nullptr,entry,"ps_4_0",D3DCOMPILE_OPTIMIZATION_LEVEL3,0,&b,&e); if(FAILED(h)) return ShaderError(L"Bloom PS",e.Get(),h); h=device_->CreatePixelShader(b->GetBufferPointer(),b->GetBufferSize(),nullptr,&out); return SUCCEEDED(h)||Error(L"Bloom PS create failed.",h); };
+        if(!compile("Extract",bloomExtract_)||!compile("BlurX",bloomBlurX_)||!compile("BlurY",bloomBlurY_)||!compile("Composite",bloomComposite_)) return false;
+        D3D11_SAMPLER_DESC sd{}; sd.Filter=D3D11_FILTER_MIN_MAG_MIP_LINEAR; sd.AddressU=sd.AddressV=sd.AddressW=D3D11_TEXTURE_ADDRESS_CLAMP; sd.MaxLOD=D3D11_FLOAT32_MAX;
+        hr=device_->CreateSamplerState(&sd,&bloomSampler_); return SUCCEEDED(hr)||Error(L"Bloom sampler failed.",hr);
+    }
+
+    bool CreateBloomTargets() {
+        D3D11_TEXTURE2D_DESC d{}; d.Width=(std::max)(1u,width_/2); d.Height=(std::max)(1u,height_/2); d.MipLevels=1; d.ArraySize=1; d.Format=DXGI_FORMAT_R8G8B8A8_UNORM; d.SampleDesc.Count=1; d.Usage=D3D11_USAGE_DEFAULT; d.BindFlags=D3D11_BIND_RENDER_TARGET|D3D11_BIND_SHADER_RESOURCE;
+        HRESULT h=device_->CreateTexture2D(&d,nullptr,&bloomTexA_); if(FAILED(h)) return Error(L"Bloom texture A failed.",h);
+        h=device_->CreateRenderTargetView(bloomTexA_.Get(),nullptr,&bloomRtvA_); if(FAILED(h)) return Error(L"Bloom RTV A failed.",h);
+        h=device_->CreateShaderResourceView(bloomTexA_.Get(),nullptr,&bloomSrvA_); if(FAILED(h)) return Error(L"Bloom SRV A failed.",h);
+        h=device_->CreateTexture2D(&d,nullptr,&bloomTexB_); if(FAILED(h)) return Error(L"Bloom texture B failed.",h);
+        h=device_->CreateRenderTargetView(bloomTexB_.Get(),nullptr,&bloomRtvB_); if(FAILED(h)) return Error(L"Bloom RTV B failed.",h);
+        h=device_->CreateShaderResourceView(bloomTexB_.Get(),nullptr,&bloomSrvB_); return SUCCEEDED(h)||Error(L"Bloom SRV B failed.",h);
+    }
+
+    void BloomPass(ID3D11PixelShader* ps,ID3D11ShaderResourceView* a,ID3D11ShaderResourceView* b,ID3D11RenderTargetView* target,bool full=false) {
+        ID3D11RenderTargetView* rt=target; context_->OMSetRenderTargets(1,&rt,nullptr);
+        D3D11_VIEWPORT v{0,0,static_cast<float>(full?width_:(std::max)(1u,width_/2)),static_cast<float>(full?height_:(std::max)(1u,height_/2)),0,1}; context_->RSSetViewports(1,&v);
+        context_->OMSetDepthStencilState(nullptr,0); context_->IASetInputLayout(nullptr); context_->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST); context_->VSSetShader(bloomVs_.Get(),nullptr,0); context_->PSSetShader(ps,nullptr,0);
+        ID3D11ShaderResourceView* srvs[2]={a,b}; context_->PSSetShaderResources(0,b?2:1,srvs); ID3D11SamplerState* sm=bloomSampler_.Get(); context_->PSSetSamplers(0,1,&sm); context_->Draw(3,0);
+        ID3D11ShaderResourceView* nulls[2]={nullptr,nullptr}; context_->PSSetShaderResources(0,2,nulls);
+    }
+
+    void RunBloom() {
+        BloomPass(bloomExtract_.Get(),sceneSrv_.Get(),nullptr,bloomRtvA_.Get());
+        BloomPass(bloomBlurX_.Get(),bloomSrvA_.Get(),nullptr,bloomRtvB_.Get());
+        BloomPass(bloomBlurY_.Get(),bloomSrvB_.Get(),nullptr,bloomRtvA_.Get());
+        BloomPass(bloomComposite_.Get(),sceneSrv_.Get(),bloomSrvA_.Get(),rtv_.Get(),true);
+    }
     bool CreateGpuQueries() {
         D3D11_QUERY_DESC q{};
         q.Query = D3D11_QUERY_TIMESTAMP_DISJOINT;
@@ -449,7 +493,7 @@ LRESULT CALLBACK WndProc(HWND h,UINT m,WPARAM w,LPARAM l) {
     return DefWindowProcW(h,m,w,l);
 }
 int WINAPI wWinMain(HINSTANCE inst,HINSTANCE,PWSTR,int show) {
-    const wchar_t* cls=L"XEngineBench04";
+    const wchar_t* cls=L"XEngineBench05";
     WNDCLASSEXW wc{sizeof(wc)}; wc.lpfnWndProc=WndProc; wc.hInstance=inst; wc.hCursor=LoadCursorW(nullptr,IDC_ARROW); wc.lpszClassName=cls;
     if(!RegisterClassExW(&wc)) return 1;
     HWND h=CreateWindowExW(0,cls,L"X-Engine Alpha 0.0.2",WS_OVERLAPPEDWINDOW,CW_USEDEFAULT,CW_USEDEFAULT,1280,800,nullptr,nullptr,inst,nullptr);
