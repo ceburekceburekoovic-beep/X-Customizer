@@ -98,7 +98,7 @@ class ForestApp {
    XMVECTOR S=XMVector3Normalize(XMVector3Cross(A,ref));
    XMVECTOR U=XMVector3Normalize(XMVector3Cross(S,A));
    XMFLOAT3 side,up;XMStoreFloat3(&side,S);XMStoreFloat3(&up,U);
-   for(int i=0;i<6;i++){
+   for(int i=0;i<5;i++){
      float t=0.16f+i*0.145f;
      float len=scale*(0.30f+0.12f*hashf(seed+i*13));
      for(int sign=-1;sign<=1;sign+=2){
@@ -138,12 +138,12 @@ class ForestApp {
                 {x+cosf(a)*0.14f*scale,0.86f*scale,z+sinf(a)*0.14f*scale},
                 0.14f*scale,0.055f*scale,7,barkLight);
    }
-   const int tiers=scale<0.62f?5:10;
+   const bool distant=(z>72.0f||fabsf(x)>17.0f);\n   const int tiers=scale<0.62f?5:(distant?6:10);
    for(int tier=0;tier<tiers;tier++){
      float t=float(tier)/(tiers-1);
      float y=h*(0.17f+t*0.73f);
      float reach=(3.05f*(1.0f-t*0.83f))*scale;
-     int branches=scale<0.62f?8:(14+(tier%2)*4);
+     int branches=scale<0.62f?8:(distant?8:(14+(tier%2)*4));
      for(int j=0;j<branches;j++){
        float angle=XM_2PI*(j+0.5f*(tier%2))/branches+0.18f*hashf(seed+tier*101+j*17);
        float jitter=0.80f+0.38f*hashf(seed*7+tier*53+j*29);
@@ -156,7 +156,7 @@ class ForestApp {
        smoothTube(root,mid,0.12f*scale*(1-t*0.55f),0.065f*scale,8,foliage);
        smoothTube(mid,tip,0.065f*scale,0.009f*scale,7,foliage);
        XMFLOAT3 axis{tip.x-root.x,tip.y-root.y,tip.z-root.z};
-       for(int q=0;q<3;q++){
+       for(int q=0;q<2;q++){
          float u=0.32f+q*0.25f;
          XMFLOAT3 origin{root.x+axis.x*u,root.y+axis.y*u,root.z+axis.z*u};
          XMFLOAT3 shoot{cosf(angle+XM_PIDIV2)*(0.30f+0.06f*q)*scale+axis.x*0.22f,
@@ -172,7 +172,7 @@ class ForestApp {
          XMFLOAT3 sd{shootTip.x+side.x*0.35f,shootTip.y+0.04f*scale,shootTip.z+side.z*0.35f};
          quad(sa,sb,sc,sd,(q==1)?snow:snowShade);
        }
-       for(int twig=0;twig<2;twig++){
+       for(int twig=0;twig<1;twig++){
          float u=0.62f+twig*0.22f;
          XMFLOAT3 ta{root.x+axis.x*u,root.y+axis.y*u,root.z+axis.z*u};
          XMFLOAT3 tb{ta.x+cosf(angle+XM_PIDIV2)*(twig?0.34f:-0.28f)*scale,
