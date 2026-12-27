@@ -263,18 +263,23 @@ cbuffer Frame:register(b0){row_major float4x4 vp;row_major float4x4 view;float t
 struct V{float3 p:POSITION;float3 n:NORMAL;float4 c:COLOR;};
 struct O{float4 p:SV_POSITION;float3 w:TEXCOORD0;float3 n:NORMAL;float4 c:COLOR;float fog:TEXCOORD1;};
 O VSMain(V v){O o;float3 p=v.p;float sway=sin(time*0.55+p.z*0.11+p.x*0.17)*0.035*saturate(p.y*0.16);p.x+=sway;o.w=p;o.n=normalize(v.n);o.c=v.c;o.p=mul(vp,float4(p,1));o.fog=saturate((length(p-cameraPos.xyz)-48.0)/175.0);return o;}
+float hashNoise(float3 p){return frac(sin(dot(p,float3(127.1,311.7,74.7)))*43758.5453);}
 float4 PSMain(O i):SV_TARGET{
- float3 N=normalize(i.n),V=normalize(float3(0,7,-13)-i.w);
- float3 L0=normalize(float3(-0.45,0.82,-0.34));
- float3 L1=normalize(float3(0.5,0.32,-0.7));
- float d0=saturate(dot(N,L0)),d1=saturate(dot(N,L1));
- float3 base=i.c.rgb;
- float3 lit=base*(0.28+0.66*d0+0.22*d1);
- float rim=pow(1-saturate(dot(N,V)),3.5);
- lit+=rim*float3(0.22,0.42,0.62)*0.34;
- float sparkle=pow(saturate(sin(i.w.x*19+i.w.z*11+i.w.y*31+time*0.3)),18)*step(0.62,base.r);
- lit+=sparkle*0.18;
- lit=lerp(lit,float3(0.30,0.43,0.56),i.fog);
+ float3 N=normalize(i.n),V=normalize(cameraPos.xyz-i.w);
+ float3 L=normalize(float3(-0.42,0.84,-0.32)),H=normalize(L+V);
+ float diffuse=saturate(dot(N,L)),hemi=saturate(N.y*0.5+0.5);
+ float rough=lerp(0.82,0.34,saturate(i.c.r*0.9));
+ float spec=pow(saturate(dot(N,H)),lerp(18.0,72.0,1.0-rough))*0.16;
+ float noise=hashNoise(floor(i.w*float3(31,57,31)));
+ float3 base=i.c.rgb*(0.94+(noise-0.5)*0.055);
+ float3 lit=base*(0.20+0.28*hemi+0.74*diffuse)+spec;
+ float rim=pow(1-saturate(dot(N,V)),3.0);
+ lit+=rim*float3(0.25,0.42,0.58)*0.20;
+ float snowMask=saturate((N.y-0.12)*2.4)*step(0.60,base.r);
+ lit=lerp(lit,lit*float3(1.05,1.09,1.13),snowMask*0.12);
+ float sparkle=pow(saturate(sin(i.w.x*19+i.w.z*11+i.w.y*31+time*0.3)),24)*step(0.62,base.r);
+ lit+=sparkle*0.12;
+ lit=lerp(lit,float3(0.34,0.47,0.59),i.fog);
  lit=lit/(1+lit);lit=pow(saturate(lit),1/2.2);
  return float4(lit,1);
 }
