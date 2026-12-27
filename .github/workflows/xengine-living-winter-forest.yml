@@ -41,3 +41,5 @@ jobs:
           path: dist/X-Engine-Living-Winter-Forest-Alpha-0.1-win-x64.zip
           if-no-files-found: error
           retention-days: 30
+
+# Rebuild after the first compile fix.
