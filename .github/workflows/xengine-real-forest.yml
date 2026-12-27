@@ -1,8 +1,8 @@
-name: X-Engine Real Forest Experimental Build
+name: X-Engine Five-World Research Build
 
 on:
   push:
-    branches: [xengine-real-forest-0.1]
+    branches: [xengine-real-forest-0.1, x3d-research-five-worlds-0.1]
     paths:
       - 'Engine/XEngineNative/**'
       - 'Engine/X3D/**'
@@ -21,13 +21,13 @@ jobs:
       - name: Build X3D compiler
         run: cmake --build build/x3d --config Release
 
-      - name: Test X3D parser and scene files
+      - name: Test X3D parser and all research scenes
         run: ctest --test-dir build/x3d -C Release --output-on-failure
 
       - name: Configure X-Engine
         run: cmake -S Engine/XEngineNative -B build/xengine -A x64
 
-      - name: Build improved forest renderer
+      - name: Build experimental forest renderer
         run: cmake --build build/xengine --config Release --target XEngineForestGen21
 
       - name: Verify binaries
@@ -43,33 +43,33 @@ jobs:
             if ($machine -ne 0x8664) { throw "Executable is not Windows x64: $bin" }
           }
 
-      - name: Assemble real forest package
+      - name: Assemble research package
         shell: pwsh
         run: |
-          $pkg = "dist/X3D-XEngine-Real-Forest-Alpha-0.3"
+          $pkg = "dist/X3D-XEngine-Five-World-Research"
           New-Item -ItemType Directory -Force -Path $pkg | Out-Null
           Copy-Item "build/x3d/Release/x3dc.exe" "$pkg/x3dc.exe"
           Copy-Item "build/xengine/Release/XEngineForestGen21.exe" "$pkg/XEngineRealForest.exe"
           Copy-Item "Engine/X3D/Package/START_REAL_FOREST.bat" "$pkg/START_REAL_FOREST.bat"
           Copy-Item "Engine/X3D/Package/REAL_FOREST_README_RU.md" "$pkg/README_RU.md"
-          Copy-Item "Engine/X3D/Examples/alpine_winter_valley.x3dscene" "$pkg/alpine_winter_valley.x3dscene"
-          Copy-Item "Engine/X3D/Examples/winter_forest.x3dscene" "$pkg/winter_forest.x3dscene"
+          Copy-Item "Engine/X3D/RESEARCH_DIRECTIONS_RU.md" "$pkg/RESEARCH_DIRECTIONS_RU.md"
+          Copy-Item "Engine/X3D/ResearchScenes/*.x3dscene" "$pkg/"
           @(
-            "X3D + X-Engine Real Forest Experimental Alpha 0.3"
+            "X3D + X-Engine Five-World Research Build"
             "Target: Windows x64"
             "Renderer: Direct3D 11"
-            "Includes rolling snow terrain, less repetitive tree crowns, deeper forest layers and fallen trunks."
-            "X3D is validated by x3dc; runtime X3D scene loading is not implemented yet."
+            "Contains five X3D research scene descriptions and the experimental forest renderer."
+            "Important: x3dc validates scene syntax. Runtime loading of the five research scenes is not implemented yet."
             "Commit: $env:GITHUB_SHA"
           ) | Set-Content "$pkg/BUILD_INFO.txt" -Encoding UTF8
-          Compress-Archive -Path "$pkg/*" -DestinationPath "dist/X3D-XEngine-Real-Forest-Alpha-0.3-win-x64.zip" -Force
-          if (!(Test-Path "dist/X3D-XEngine-Real-Forest-Alpha-0.3-win-x64.zip")) { throw "ZIP was not created." }
-          if ((Get-Item "dist/X3D-XEngine-Real-Forest-Alpha-0.3-win-x64.zip").Length -lt 100000) { throw "ZIP is unexpectedly small." }
+          Compress-Archive -Path "$pkg/*" -DestinationPath "dist/X3D-XEngine-Five-World-Research-win-x64.zip" -Force
+          if (!(Test-Path "dist/X3D-XEngine-Five-World-Research-win-x64.zip")) { throw "ZIP was not created." }
+          if ((Get-Item "dist/X3D-XEngine-Five-World-Research-win-x64.zip").Length -lt 100000) { throw "ZIP is unexpectedly small." }
 
       - name: Upload package
         uses: actions/upload-artifact@v4
         with:
-          name: X3D-XEngine-Real-Forest-Alpha-0.3-win-x64
-          path: dist/X3D-XEngine-Real-Forest-Alpha-0.3-win-x64.zip
+          name: X3D-XEngine-Five-World-Research-win-x64
+          path: dist/X3D-XEngine-Five-World-Research-win-x64.zip
           if-no-files-found: error
           retention-days: 30
