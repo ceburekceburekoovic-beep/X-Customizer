@@ -2,7 +2,6 @@
 #define NOMINMAX
 #include <windows.h>
 #include <windowsx.h>
-#include <urlmon.h>
 #include <wincodec.h>
 #include <d3d11.h>
 #include <d3dcompiler.h>
@@ -19,16 +18,17 @@
 #pragma comment(lib,"dxgi.lib")
 #pragma comment(lib,"d3dcompiler.lib")
 #pragma comment(lib,"windowscodecs.lib")
-#pragma comment(lib,"urlmon.lib")
 #pragma comment(lib,"ole32.lib")
 using Microsoft::WRL::ComPtr;
 
-struct Constants { float resolution[2]; float time; float mouse[2]; float snow; float pad[2]; };
+struct Constants { float resolution[2]; float time; float pad0; float mouse[2]; float snow; float pad1; };
+static_assert(sizeof(Constants)==32, "Constant buffer layout must match HLSL");
 
 class PhotoForest {
     HWND wnd{};
     UINT width=1600,height=900;
-    bool running=true, snowOn=true, mouseOn=false;
+    bool running=true, snowOn=true;
+    std::wstring appDir;
     float mouseX=-10,mouseY=-10,elapsed=0;
     std::chrono::steady_clock::time_point previous;
     ComPtr<ID3D11Device> device;
@@ -41,14 +41,19 @@ class PhotoForest {
     ComPtr<ID3D11ShaderResourceView> imageView;
     ComPtr<ID3D11SamplerState> sampler;
 
+    std::wstring executableDirectory() {
+        wchar_t path[32768]{};
+        DWORD n=GetModuleFileNameW(nullptr,path,32768);
+        if (!n || n>=32768) return L".";
+        std::wstring p(path,n);
+        size_t slash=p.find_last_of(L"\\/");
+        return slash==std::wstring::npos ? L"." : p.substr(0,slash);
+    }
+
     bool loadPhoto() {
-        wchar_t temp[MAX_PATH]{};
-        if (!GetTempPathW(MAX_PATH,temp)) return false;
-        std::wstring file=std::wstring(temp)+L"XEngine_WinterForest.jpg";
-        const wchar_t* url=L"https://images.unsplash.com/photo-1771429674439-9c2fb7f88d3b?auto=format&w=2560&q=88";
-        WIN32_FILE_ATTRIBUTE_DATA cached{};
-        bool haveCache=GetFileAttributesExW(file.c_str(),GetFileExInfoStandard,&cached) && (cached.nFileSizeHigh>0 || cached.nFileSizeLow>20000);
-        if (!haveCache && URLDownloadToFileW(nullptr,url,file.c_str(),0,nullptr)!=S_OK) return false;
+        std::wstring file=appDir+L"\\WinterForest.jpg";
+        DWORD attr=GetFileAttributesW(file.c_str());
+        if (attr==INVALID_FILE_ATTRIBUTES || (attr&FILE_ATTRIBUTE_DIRECTORY)) return false;
         ComPtr<IWICImagingFactory> factory;
         HRESULT hr=CoCreateInstance(CLSID_WICImagingFactory,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(&factory));
         if (FAILED(hr)) return false;
@@ -84,7 +89,7 @@ class PhotoForest {
         hr=device->CreateRenderTargetView(back.Get(),nullptr,&target); if (FAILED(hr)) return hr;
 
         const char* shader=R"(
-        cbuffer C : register(b0) { float2 resolution; float time; float2 mouse; float snow; float2 pad; };
+        cbuffer C : register(b0) { float2 resolution; float time; float pad0; float2 mouse; float snow; float pad1; };
         Texture2D photo : register(t0);
         SamplerState linearSampler : register(s0);
         struct O { float4 position:SV_POSITION; float2 uv:TEXCOORD0; };
@@ -179,8 +184,8 @@ class PhotoForest {
         if(!self) return DefWindowProcW(h,msg,wp,lp);
         switch(msg) {
         case WM_SIZE: self->resize(LOWORD(lp),HIWORD(lp)); return 0;
-        case WM_MOUSEMOVE: { TRACKMOUSEEVENT tme{sizeof(TRACKMOUSEEVENT),TME_LEAVE,h,0}; TrackMouseEvent(&tme); self->mouseX=(float)GET_X_LPARAM(lp)/std::max(1u,self->width); self->mouseY=(float)GET_Y_LPARAM(lp)/std::max(1u,self->height); self->mouseOn=true; return 0; }
-        case WM_MOUSELEAVE: self->mouseOn=false; self->mouseX=-10; self->mouseY=-10; return 0;
+        case WM_MOUSEMOVE: { TRACKMOUSEEVENT tme{sizeof(TRACKMOUSEEVENT),TME_LEAVE,h,0}; TrackMouseEvent(&tme); self->mouseX=(float)GET_X_LPARAM(lp)/std::max(1u,self->width); self->mouseY=(float)GET_Y_LPARAM(lp)/std::max(1u,self->height); return 0; }
+        case WM_MOUSELEAVE: self->mouseX=-10; self->mouseY=-10; return 0;
         case WM_KEYDOWN: if(wp==VK_ESCAPE) DestroyWindow(h); if(wp==VK_F1) self->snowOn=!self->snowOn; return 0;
         case WM_DESTROY: PostQuitMessage(0); return 0;
         }
@@ -189,6 +194,7 @@ class PhotoForest {
 
 public:
     int run(HINSTANCE instance) {
+        appDir=executableDirectory();
         CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
         WNDCLASSW wc{}; wc.lpfnWndProc=windowProc; wc.hInstance=instance; wc.lpszClassName=L"XEnginePhotoWinterForest";
         wc.hCursor=LoadCursor(nullptr,IDC_ARROW); RegisterClassW(&wc);
@@ -197,7 +203,7 @@ public:
         if(!wnd) return 1;
         ShowWindow(wnd,SW_MAXIMIZE);
         HRESULT hr=initD3D();
-        if(FAILED(hr)) { MessageBoxW(wnd,L"Не удалось запустить Direct3D 11 или загрузить фотографию. Проверь подключение к интернету и драйвер видеокарты.",L"X-Engine",MB_ICONERROR); DestroyWindow(wnd); return 2; }
+        if(FAILED(hr)) { MessageBoxW(wnd,L"Не удалось запустить графику или прочитать WinterForest.jpg. Проверь, что фотография лежит рядом с EXE. Подробности: XEngine.log (если файл создан).",L"X-Engine",MB_ICONERROR); DestroyWindow(wnd); return 2; }
         previous=std::chrono::steady_clock::now();
         MSG msg{};
         while(running) {
