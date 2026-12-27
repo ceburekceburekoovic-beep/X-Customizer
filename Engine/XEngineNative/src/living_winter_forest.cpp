@@ -1,6 +1,8 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include <windowsx.h>
+#include <d3dcompiler.h>
 #include <d3d11.h>
 #include <dxgi.h>
 #include <wrl/client.h>
@@ -10,6 +12,7 @@
 #include <cmath>
 #include <algorithm>
 #include <cstdint>
+#include <cstring>
 #pragma comment(lib,"d3d11.lib")
 #pragma comment(lib,"dxgi.lib")
 using Microsoft::WRL::ComPtr;
