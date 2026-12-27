@@ -1,0 +1,148 @@
+x3d 0.2;
+
+world "PhotorealWinterForest" {
+    render {
+        backend = d3d11;
+        quality = cinematic;
+        color_pipeline = aces;
+        resolution_scale = adaptive(0.65, 1.0);
+        target_frame_ms = 16.7ms;
+    }
+
+    camera "hero" {
+        position = (0m, 2.4m, -8m);
+        look_at = (0m, 3.1m, 8m);
+        focal_length = 38mm;
+        aperture = 5.6;
+        focus_distance = 13m;
+        exposure = ev(10.5);
+    }
+
+    material "old_spruce_bark" {
+        surface {
+            base_color = rgb(0.105, 0.061, 0.036);
+            roughness = 0.88;
+            bump = noise(scale = 18.0, amplitude = 0.0018m);
+            displacement = layered_noise(octaves = 5, amplitude = 0.004m);
+        }
+    }
+
+    material "spruce_needles" {
+        surface {
+            base_color = gradient(noise(scale = 7.0),
+                rgb(0.012, 0.055, 0.032), rgb(0.075, 0.19, 0.105));
+            roughness = 0.72;
+            sheen = 0.18;
+            subsurface = 0.06;
+        }
+    }
+
+    material "fresh_snow" {
+        surface {
+            base_color = rgb(0.78, 0.86, 0.94);
+            roughness = 0.94;
+            subsurface = 0.12;
+            bump = noise(scale = 32.0, amplitude = 0.0007m);
+        }
+    }
+
+    growth "mature_spruce" {
+        trunk {
+            profile = tapered_curve(radius = 0.34m, top_radius = 0.018m);
+            sweep = natural_bark;
+            roots = radial(count = 7, spread = 1.2m, irregularity = 0.35);
+            curvature = noise(amplitude = 0.12m, frequency = 0.2);
+        }
+        branches {
+            algorithm = whorled_growth;
+            levels = 5;
+            primary_count = range(7, 11);
+            angle = range(22deg, 48deg);
+            droop = 0.24;
+            taper = 0.82;
+            irregularity = 0.32;
+            seed = 19384;
+        }
+        foliage {
+            type = needle_clusters;
+            needles_per_cluster = 24;
+            length = range(0.018m, 0.042m);
+            orientation = phototropic;
+            density = 0.86;
+            material = "spruce_needles";
+            snow_accumulation = 0.68;
+        }
+        bark_material = "old_spruce_bark";
+        height = 13.5m;
+        age = 74years;
+        variation = natural(seed = 19201);
+        lod = auto;
+    }
+
+    terrain "forest_floor" {
+        base = heightfield(size = (180m, 260m), resolution = 2048);
+        sculpt {
+            noise_erosion(strength = 0.32, scale = 28m);
+            slope_breakup(amount = 0.18);
+            root_lift(radius = 0.3m, strength = 0.12m);
+        }
+        surface_material = "fresh_snow";
+        snow_depth = range(0.04m, 0.42m);
+        seed = 82177;
+    }
+
+    scatter "spruce_population" {
+        source = "mature_spruce";
+        region = terrain_region("forest_floor");
+        density = 0.18_per_m2;
+        scale = range(0.62, 1.45);
+        avoid = path_region(width = 3.2m);
+        align_to_ground = true;
+        seed = 73021;
+        culling = hierarchical;
+        lod = auto;
+    }
+
+    light "winter_sun" {
+        type = directional;
+        direction = (-0.38, 0.82, -0.41);
+        color_temperature = 6900K;
+        intensity = 3.2;
+        angular_diameter = 0.53deg;
+        shadows = ray_or_shadowmap;
+    }
+
+    environment {
+        sky = physical_sky(turbidity = 3.2, ground_albedo = 0.72);
+        atmosphere {
+            humidity = 0.78;
+            haze = 0.12;
+            fog = height_fog(density = 0.012, falloff = 0.24);
+        }
+    }
+
+    simulate "wind" {
+        type = turbulent_wind;
+        direction = (1, 0, 0.2);
+        speed = 2.8m_per_s;
+        gusts = poisson(rate = 0.08, strength = 1.6);
+        affect = ["spruce_population"];
+    }
+
+    simulate "snowfall" {
+        type = snow;
+        density = 0.012_per_m3;
+        flake_size = range(0.001m, 0.004m);
+        terminal_velocity = 1.1m_per_s;
+        wind_coupling = 0.8;
+        accumulate_on = ["forest_floor", "spruce_population"];
+    }
+
+    quality "gt740" {
+        target_frame_ms = 16.7ms;
+        foliage = impostor_beyond(45m);
+        shadow_distance = 55m;
+        volumetrics = low;
+        texture_pool = 512MB;
+    }
+}
