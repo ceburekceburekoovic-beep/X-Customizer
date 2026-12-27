@@ -1,0 +1,20 @@
+x3d 0.1;
+world "AlpineGlacialValley" {
+ render { api = d3d11; quality = cinematic; tone_mapping = aces; shadows = cascaded; anti_aliasing = taa; reflections = planar_and_probes; resolution_scale = 1.0; }
+ camera "valley_view" { position = (3m, 7m, -34m); look_at = (0m, 22m, 110m); fov = 61deg; far = 1400m; aperture = 8.0; }
+ environment { sky = physical_atmosphere; cloud_layer = volumetric_broken; cloud_coverage = 0.58; fog = aerial_perspective(start = 45m, density = 0.004); snow_glare = subtle; }
+ material "fresh_snow" { model = pbr; base_color = rgb(0.82, 0.88, 0.94); roughness = 0.91; subsurface = 0.1; normal = snow_microstructure(scale = 42); }
+ material "glacier_ice" { model = pbr; base_color = rgb(0.28, 0.48, 0.59); roughness = 0.16; transmission = 0.68; ior = 1.31; }
+ material "granite" { model = pbr; base_color = rgb(0.27, 0.29, 0.30); roughness = 0.93; normal = fractal_rock(scale = 4); }
+ material "pine" { model = pbr; base_color = rgb(0.025, 0.105, 0.072); roughness = 0.84; subsurface = 0.1; }
+ terrain "valley" { generator = terrain.glacial_valley; size = (420m, 760m); height = 190m; erosion = hydraulic_and_thermal(iterations = 80000); ridges = sharp; detail = adaptive; seed = 2001; }
+ terrain "cliffs" { generator = terrain.stratified_alpine_ridge; height = 260m; talus_angle = 34deg; strata = 8; material = "granite"; snow_material = "fresh_snow"; seed = 2002; }
+ mesh "spruce" { generator = nature.conifer; species = picea_abies; height = 16m; branch_orders = 4; material = "pine"; seed = 2010; }
+ scatter "treeline" { source = "spruce"; region = altitude_band(min = 0m, max = 95m); density = 0.035_per_m2; slope_limit = 32deg; clustering = natural_groups; seed = 2020; lod = hybrid; }
+ object "glacial_river" { generator = water.alpine_stream; path = spline((-22m, 1m, -20m), (-8m, 0m, 45m), (6m, -1m, 110m), (-4m, 0m, 205m)); width = 8m; depth = 2.4m; material = "glacier_ice"; flow = 1.1m_per_s; foam = rock_contact; }
+ scatter "boulders" { source = "granite"; region = terrain_region("valley"); density = 0.008_per_m2; burial = natural; seed = 2030; }
+ light "sun" { type = directional; direction = (-0.32, 0.86, -0.34); color_temperature = 6500K; intensity = 3.0; shadows = cascaded; }
+ light "sky" { type = ambient_probe; intensity = 0.5; }
+ effect "distance_haze" { type = aerial_perspective; quality = medium; }
+ simulate "clouds" { type = advected_volume; wind = (3m, 0m, 1m); }
+}
