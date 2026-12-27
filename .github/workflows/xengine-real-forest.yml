@@ -48,7 +48,6 @@ jobs:
         run: |
           $pkg = "dist/X3D-XEngine-Five-World-Research"
           New-Item -ItemType Directory -Force -Path $pkg | Out-Null
-          Copy-Item "build/x3d/Release/x3dc.exe" "$pkg/x3dc.exe"
           Copy-Item "build/xengine/Release/X-Engine.exe" "$pkg/X-Engine.exe"
           Copy-Item "Engine/X3D/Package/START_X-ENGINE.bat" "$pkg/START_X-ENGINE.bat"
           Copy-Item "Engine/X3D/Package/REAL_FOREST_README_RU.md" "$pkg/README_RU.md"
