@@ -1,0 +1,6 @@
+X-Engine Alpha 0.0.7
+Architecture: native Win32 + Direct3D 11
+Scene: 12,000 animated UV-sphere instances + 14,000 animated GPU-instanced particles
+Target: Windows x64
+Build configuration: Release
+Status: experimental alpha; particle animation evaluated in vertex shader; additive blending; F1 Bloom, F2 clipboard benchmark, F3 cinematic FX, F4 particle toggle
