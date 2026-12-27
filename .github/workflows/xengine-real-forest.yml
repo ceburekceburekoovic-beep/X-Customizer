@@ -1,0 +1,75 @@
+name: X-Engine Real Forest Experimental Build
+
+on:
+  push:
+    branches: [xengine-real-forest-0.1]
+    paths:
+      - 'Engine/XEngineNative/**'
+      - 'Engine/X3D/**'
+      - '.github/workflows/xengine-real-forest.yml'
+  workflow_dispatch:
+
+jobs:
+  build-test-package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure X3D compiler
+        run: cmake -S Engine/X3D -B build/x3d -A x64
+
+      - name: Build X3D compiler
+        run: cmake --build build/x3d --config Release
+
+      - name: Test X3D parser and scene files
+        run: ctest --test-dir build/x3d -C Release --output-on-failure
+
+      - name: Configure X-Engine
+        run: cmake -S Engine/XEngineNative -B build/xengine -A x64
+
+      - name: Build improved forest renderer
+        run: cmake --build build/xengine --config Release --target XEngineForestGen21
+
+      - name: Verify binaries
+        shell: pwsh
+        run: |
+          $bins = @("build/x3d/Release/x3dc.exe", "build/xengine/Release/XEngineForestGen21.exe")
+          foreach ($bin in $bins) {
+            if (!(Test-Path $bin)) { throw "Missing executable: $bin" }
+            if ((Get-Item $bin).Length -lt 10000) { throw "Executable unexpectedly small: $bin" }
+            $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path $bin))
+            $pe = [BitConverter]::ToInt32($bytes, 0x3c)
+            $machine = [BitConverter]::ToUInt16($bytes, $pe + 4)
+            if ($machine -ne 0x8664) { throw "Executable is not Windows x64: $bin" }
+          }
+
+      - name: Assemble real forest package
+        shell: pwsh
+        run: |
+          $pkg = "dist/X3D-XEngine-Real-Forest-Alpha-0.3"
+          New-Item -ItemType Directory -Force -Path $pkg | Out-Null
+          Copy-Item "build/x3d/Release/x3dc.exe" "$pkg/x3dc.exe"
+          Copy-Item "build/xengine/Release/XEngineForestGen21.exe" "$pkg/XEngineRealForest.exe"
+          Copy-Item "Engine/X3D/Package/START_REAL_FOREST.bat" "$pkg/START_REAL_FOREST.bat"
+          Copy-Item "Engine/X3D/Package/REAL_FOREST_README_RU.md" "$pkg/README_RU.md"
+          Copy-Item "Engine/X3D/Examples/alpine_winter_valley.x3dscene" "$pkg/alpine_winter_valley.x3dscene"
+          Copy-Item "Engine/X3D/Examples/winter_forest.x3dscene" "$pkg/winter_forest.x3dscene"
+          @(
+            "X3D + X-Engine Real Forest Experimental Alpha 0.3"
+            "Target: Windows x64"
+            "Renderer: Direct3D 11"
+            "Includes rolling snow terrain, less repetitive tree crowns, deeper forest layers and fallen trunks."
+            "X3D is validated by x3dc; runtime X3D scene loading is not implemented yet."
+            "Commit: $env:GITHUB_SHA"
+          ) | Set-Content "$pkg/BUILD_INFO.txt" -Encoding UTF8
+          Compress-Archive -Path "$pkg/*" -DestinationPath "dist/X3D-XEngine-Real-Forest-Alpha-0.3-win-x64.zip" -Force
+          if (!(Test-Path "dist/X3D-XEngine-Real-Forest-Alpha-0.3-win-x64.zip")) { throw "ZIP was not created." }
+          if ((Get-Item "dist/X3D-XEngine-Real-Forest-Alpha-0.3-win-x64.zip").Length -lt 100000) { throw "ZIP is unexpectedly small." }
+
+      - name: Upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: X3D-XEngine-Real-Forest-Alpha-0.3-win-x64
+          path: dist/X3D-XEngine-Real-Forest-Alpha-0.3-win-x64.zip
+          if-no-files-found: error
+          retention-days: 30
