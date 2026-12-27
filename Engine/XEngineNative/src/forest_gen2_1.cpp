@@ -215,6 +215,45 @@ class ForestApp {
    for(size_t vi=treeVertexStart;vi<vertices.size();++vi) vertices[vi].p.y+=terrainOffset;
  }
 
+ void birchBranch(XMFLOAT3 start,XMFLOAT3 direction,float length,float radius,int depth,unsigned seed){
+   XMVECTOR D=XMVector3Normalize(XMLoadFloat3(&direction));
+   XMFLOAT3 dir;XMStoreFloat3(&dir,D);
+   XMFLOAT3 end{start.x+dir.x*length,start.y+dir.y*length,start.z+dir.z*length};
+   XMFLOAT4 bark{0.72f,0.75f,0.73f,1};
+   smoothTube(start,end,radius,radius*0.70f,7,bark);
+   if(depth<=0)return;
+   XMVECTOR dv=XMLoadFloat3(&dir);
+   XMVECTOR ref=fabsf(dir.y)<0.88f?XMVectorSet(0,1,0,0):XMVectorSet(1,0,0,0);
+   XMVECTOR side=XMVector3Normalize(XMVector3Cross(dv,ref));
+   XMVECTOR up=XMVector3Normalize(XMVector3Cross(side,dv));
+   XMFLOAT3 S,U;XMStoreFloat3(&S,side);XMStoreFloat3(&U,up);
+   for(int child=0;child<2;child++){
+     float sign=child?1.0f:-1.0f;
+     float spread=0.36f+0.18f*hashf(seed+child*31+depth*7);
+     XMFLOAT3 next{
+       dir.x*0.68f+S.x*spread*sign+U.x*0.12f,
+       dir.y*0.58f+S.y*spread*sign+U.y*(0.22f+0.10f*hashf(seed+child*17)),
+       dir.z*0.68f+S.z*spread*sign+U.z*0.12f
+     };
+     XMFLOAT3 origin{start.x+dir.x*length*0.57f,start.y+dir.y*length*0.57f,start.z+dir.z*length*0.57f};
+     birchBranch(origin,next,length*(0.58f+0.08f*hashf(seed+child*13)),radius*0.58f,depth-1,seed*3u+child+17u);
+   }
+ }
+ void birch(float x,float z,float scale,unsigned seed){
+   const size_t first=vertices.size();
+   XMFLOAT3 base{x,0.0f,z};
+   birchBranch(base,{0.035f*scale,1.0f,-0.025f*scale},10.5f*scale,0.17f*scale,4,seed);
+   // Broken dark bark marks characteristic of a silver birch.
+   for(int k=0;k<6;k++){
+     float y=(1.1f+k*1.35f)*scale;
+     float r=(0.17f*(1.0f-y/(11.0f*scale)))*scale;
+     if(r<0.018f*scale)continue;
+     cylinder(x+0.035f*scale*y/10.5f,z-0.025f*scale*y/10.5f,y,y+0.055f*scale,r,r*0.94f,9,{0.16f,0.18f,0.17f,1});
+   }
+   const float offset=groundHeight(x,z);
+   for(size_t vi=first;vi<vertices.size();++vi)vertices[vi].p.y+=offset;
+ }
+
  void rock(float x,float z,float s,unsigned seed){
    const size_t rockVertexStart=vertices.size();
    XMFLOAT4 c{0.34f+0.08f*hashf(seed),0.40f+0.08f*hashf(seed+1),0.48f+0.1f*hashf(seed+2),1};
@@ -280,6 +319,13 @@ class ForestApp {
      float side=(i%2)?1.0f:-1.0f;
      float x=side*(19.0f+hashf(i*17+5)*18.0f);
      pine(x,z,0.66f+hashf(i*23+7)*0.58f,3000u+i);
+   }
+   // Leafless silver birches add a second species and break the repeated conifer outline.
+   for(int i=0;i<10;i++){
+     float z=8.0f+hashf(i*59+211)*205.0f;
+     float side=(i%2)?1.0f:-1.0f;
+     float x=side*(11.0f+hashf(i*37+19)*10.0f);
+     birch(x,z,0.72f+hashf(i*43+3)*0.48f,4200u+i);
    }
    // Fallen trunks and exposed roots break the repeated vertical rhythm.
    for(int i=0;i<9;i++){
