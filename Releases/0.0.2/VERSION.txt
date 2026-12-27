@@ -1,0 +1,8 @@
+X-Engine
+Version=0.0.2
+Channel=Alpha
+Platform=Windows-x64
+Renderer=Direct3D-11
+Experiment=Instanced-3D-Scene
+Instances=12000
+VSync=Off

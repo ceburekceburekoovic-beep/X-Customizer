@@ -1,0 +1,373 @@
+#include <windows.h>
+#include <d3d11.h>
+#include <d3dcompiler.h>
+#include <dxgi1_4.h>
+#include <psapi.h>
+#include <DirectXMath.h>
+#include <wrl/client.h>
+#include <array>
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstdint>
+#include <iomanip>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#pragma comment(lib, "d3d11.lib")
+#pragma comment(lib, "dxgi.lib")
+#pragma comment(lib, "d3dcompiler.lib")
+#pragma comment(lib, "psapi.lib")
+
+using Microsoft::WRL::ComPtr;
+using namespace DirectX;
+
+constexpr wchar_t kVersion[] = L"0.0.2";
+constexpr UINT kInstanceCount = 12000;
+constexpr UINT kFrameHistory = 240;
+
+struct Vertex { XMFLOAT3 position; XMFLOAT3 normal; };
+struct Instance { XMFLOAT4 positionScale; XMFLOAT4 colorPhase; };
+struct FrameConstants { XMFLOAT4X4 viewProjection; float time; float pad[3]; };
+
+class BenchRenderer {
+public:
+    bool Initialize(HWND hwnd) {
+        hwnd_ = hwnd;
+        RECT rc{}; GetClientRect(hwnd_, &rc);
+        width_ = (std::max)(1L, rc.right - rc.left);
+        height_ = (std::max)(1L, rc.bottom - rc.top);
+
+        DXGI_SWAP_CHAIN_DESC sc{};
+        sc.BufferCount = 2;
+        sc.BufferDesc.Width = width_;
+        sc.BufferDesc.Height = height_;
+        sc.BufferDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        sc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+        sc.OutputWindow = hwnd_;
+        sc.SampleDesc.Count = 1;
+        sc.Windowed = TRUE;
+        sc.SwapEffect = DXGI_SWAP_EFFECT_DISCARD;
+
+        D3D_FEATURE_LEVEL levels[] = { D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_10_1, D3D_FEATURE_LEVEL_10_0 };
+        D3D_FEATURE_LEVEL obtained{};
+        HRESULT hr = D3D11CreateDeviceAndSwapChain(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0,
+            levels, ARRAYSIZE(levels), D3D11_SDK_VERSION, &sc, &swap_, &device_, &obtained, &context_);
+        if (FAILED(hr)) {
+            hr = D3D11CreateDeviceAndSwapChain(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, 0,
+                levels, ARRAYSIZE(levels), D3D11_SDK_VERSION, &sc, &swap_, &device_, &obtained, &context_);
+            warp_ = SUCCEEDED(hr);
+        }
+        if (FAILED(hr)) return Error(L"Не удалось создать D3D11 device.", hr);
+        featureLevel_ = obtained;
+
+        ComPtr<IDXGIDevice> dxgi;
+        ComPtr<IDXGIAdapter> adapter;
+        if (SUCCEEDED(device_.As(&dxgi)) && SUCCEEDED(dxgi->GetAdapter(&adapter))) adapter.As(&adapter3_);
+
+        if (!CreateTargets() || !CreateGeometry() || !CreateShaders() || !CreateStates()) return false;
+        start_ = clock::now();
+        lastFrame_ = start_;
+        sample_ = start_;
+        FILETIME a{}, b{}, c{}, d{};
+        if (GetProcessTimes(GetCurrentProcess(), &a, &b, &c, &d)) previousCpu_ = FileTime(c) + FileTime(d);
+        return true;
+    }
+
+    bool Healthy() const { return healthy_; }
+
+    void Resize(UINT w, UINT h) {
+        if (!swap_ || !w || !h) return;
+        width_ = w; height_ = h;
+        context_->OMSetRenderTargets(0, nullptr, nullptr);
+        rtv_.Reset(); dsv_.Reset(); depth_.Reset();
+        HRESULT hr = swap_->ResizeBuffers(0, width_, height_, DXGI_FORMAT_UNKNOWN, 0);
+        if (FAILED(hr)) { healthy_ = false; Error(L"ResizeBuffers завершился ошибкой.", hr); return; }
+        if (!CreateTargets()) healthy_ = false;
+    }
+
+    void Render() {
+        if (!healthy_ || !context_ || !rtv_ || !width_ || !height_) return;
+        const auto now = clock::now();
+        const double dt = std::chrono::duration<double, std::milli>(now - lastFrame_).count();
+        lastFrame_ = now;
+        if (dt > 0.0 && dt < 60000.0) {
+            history_[historyWrite_] = dt;
+            historyWrite_ = (historyWrite_ + 1) % history_.size();
+            historyCount_ = (std::min)(historyCount_ + 1, history_.size());
+        }
+
+        const float t = std::chrono::duration<float>(now - start_).count();
+        XMMATRIX view = XMMatrixLookAtLH(XMVectorSet(0.0f, 34.0f, -44.0f, 1.0f),
+            XMVectorSet(0.0f, 0.0f, 105.0f, 1.0f), XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f));
+        XMMATRIX projection = XMMatrixPerspectiveFovLH(XMConvertToRadians(58.0f),
+            static_cast<float>(width_) / static_cast<float>(height_), 0.1f, 500.0f);
+        XMMATRIX vp = XMMatrixTranspose(view * projection);
+        FrameConstants fc{};
+        XMStoreFloat4x4(&fc.viewProjection, vp);
+        fc.time = t;
+        context_->UpdateSubresource(frameBuffer_.Get(), 0, nullptr, &fc, 0, 0);
+
+        const float clear[4] = { 0.012f, 0.020f, 0.045f, 1.0f };
+        context_->ClearRenderTargetView(rtv_.Get(), clear);
+        context_->ClearDepthStencilView(dsv_.Get(), D3D11_CLEAR_DEPTH, 1.0f, 0);
+        ID3D11RenderTargetView* target = rtv_.Get();
+        context_->OMSetRenderTargets(1, &target, dsv_.Get());
+        D3D11_VIEWPORT vpPort{ 0, 0, static_cast<float>(width_), static_cast<float>(height_), 0, 1 };
+        context_->RSSetViewports(1, &vpPort);
+        context_->RSSetState(raster_.Get());
+        context_->OMSetDepthStencilState(depthState_.Get(), 0);
+
+        ID3D11Buffer* buffers[] = { vertexBuffer_.Get(), instanceBuffer_.Get() };
+        UINT strides[] = { sizeof(Vertex), sizeof(Instance) };
+        UINT offsets[] = { 0, 0 };
+        context_->IASetVertexBuffers(0, 2, buffers, strides, offsets);
+        context_->IASetInputLayout(inputLayout_.Get());
+        context_->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        context_->VSSetShader(vs_.Get(), nullptr, 0);
+        context_->PSSetShader(ps_.Get(), nullptr, 0);
+        ID3D11Buffer* cb = frameBuffer_.Get();
+        context_->VSSetConstantBuffers(0, 1, &cb);
+        context_->PSSetConstantBuffers(0, 1, &cb);
+        context_->DrawInstanced(vertexCount_, kInstanceCount, 0, 0);
+
+        // VSync deliberately disabled: this is an uncapped performance experiment.
+        HRESULT hr = swap_->Present(0, 0);
+        if (FAILED(hr)) { healthy_ = false; Error(L"Present завершился ошибкой.", hr); return; }
+        UpdateStats();
+    }
+
+    std::wstring InitialTitle() const {
+        DXGI_ADAPTER_DESC desc{};
+        std::wstring gpu = L"GPU не определён";
+        ComPtr<IDXGIDevice> dxgi; ComPtr<IDXGIAdapter> adapter;
+        if (SUCCEEDED(device_.As(&dxgi)) && SUCCEEDED(dxgi->GetAdapter(&adapter)) && SUCCEEDED(adapter->GetDesc(&desc)))
+            gpu = desc.Description;
+        std::wstringstream s;
+        s << L"X-Engine Alpha " << kVersion << L" | Instanced 3D Lab | " << gpu
+          << L" | " << kInstanceCount << L" objects | " << (warp_ ? L"WARP" : L"D3D11");
+        return s.str();
+    }
+
+private:
+    using clock = std::chrono::steady_clock;
+    static ULONGLONG FileTime(const FILETIME& f) {
+        ULARGE_INTEGER x{}; x.LowPart = f.dwLowDateTime; x.HighPart = f.dwHighDateTime; return x.QuadPart;
+    }
+
+    bool CreateTargets() {
+        ComPtr<ID3D11Texture2D> back;
+        HRESULT hr = swap_->GetBuffer(0, IID_PPV_ARGS(&back));
+        if (FAILED(hr)) return Error(L"Не удалось получить back buffer.", hr);
+        hr = device_->CreateRenderTargetView(back.Get(), nullptr, &rtv_);
+        if (FAILED(hr)) return Error(L"Не удалось создать RTV.", hr);
+        D3D11_TEXTURE2D_DESC dd{};
+        dd.Width = width_; dd.Height = height_; dd.MipLevels = 1; dd.ArraySize = 1;
+        dd.Format = DXGI_FORMAT_D24_UNORM_S8_UINT; dd.SampleDesc.Count = 1;
+        dd.Usage = D3D11_USAGE_DEFAULT; dd.BindFlags = D3D11_BIND_DEPTH_STENCIL;
+        hr = device_->CreateTexture2D(&dd, nullptr, &depth_);
+        if (FAILED(hr)) return Error(L"Не удалось создать depth texture.", hr);
+        hr = device_->CreateDepthStencilView(depth_.Get(), nullptr, &dsv_);
+        return SUCCEEDED(hr) || Error(L"Не удалось создать DSV.", hr);
+    }
+
+    bool CreateGeometry() {
+        const XMFLOAT3 p[] = {
+            {-0.5f,-0.5f,-0.5f},{-0.5f,0.5f,-0.5f},{0.5f,0.5f,-0.5f},{-0.5f,-0.5f,-0.5f},{0.5f,0.5f,-0.5f},{0.5f,-0.5f,-0.5f},
+            {-0.5f,-0.5f,0.5f},{0.5f,-0.5f,0.5f},{0.5f,0.5f,0.5f},{-0.5f,-0.5f,0.5f},{0.5f,0.5f,0.5f},{-0.5f,0.5f,0.5f},
+            {-0.5f,-0.5f,-0.5f},{-0.5f,-0.5f,0.5f},{-0.5f,0.5f,0.5f},{-0.5f,-0.5f,-0.5f},{-0.5f,0.5f,0.5f},{-0.5f,0.5f,-0.5f},
+            {0.5f,-0.5f,-0.5f},{0.5f,0.5f,0.5f},{0.5f,-0.5f,0.5f},{0.5f,-0.5f,-0.5f},{0.5f,0.5f,-0.5f},{0.5f,0.5f,0.5f},
+            {-0.5f,0.5f,-0.5f},{-0.5f,0.5f,0.5f},{0.5f,0.5f,0.5f},{-0.5f,0.5f,-0.5f},{0.5f,0.5f,0.5f},{0.5f,0.5f,-0.5f},
+            {-0.5f,-0.5f,-0.5f},{0.5f,-0.5f,0.5f},{-0.5f,-0.5f,0.5f},{-0.5f,-0.5f,-0.5f},{0.5f,-0.5f,-0.5f},{0.5f,-0.5f,0.5f}
+        };
+        std::vector<Vertex> vertices;
+        vertices.reserve(ARRAYSIZE(p));
+        for (size_t i = 0; i < ARRAYSIZE(p); i += 3) {
+            XMVECTOR a = XMLoadFloat3(&p[i]), b = XMLoadFloat3(&p[i+1]), c = XMLoadFloat3(&p[i+2]);
+            XMVECTOR n = XMVector3Normalize(XMVector3Cross(b-a, c-a));
+            XMFLOAT3 normal{}; XMStoreFloat3(&normal, n);
+            vertices.push_back({p[i], normal}); vertices.push_back({p[i+1], normal}); vertices.push_back({p[i+2], normal});
+        }
+        vertexCount_ = static_cast<UINT>(vertices.size());
+        D3D11_BUFFER_DESC vd{}; vd.ByteWidth = static_cast<UINT>(vertices.size()*sizeof(Vertex));
+        vd.Usage = D3D11_USAGE_IMMUTABLE; vd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+        D3D11_SUBRESOURCE_DATA vi{ vertices.data(), 0, 0 };
+        HRESULT hr = device_->CreateBuffer(&vd, &vi, &vertexBuffer_);
+        if (FAILED(hr)) return Error(L"Не удалось создать vertex buffer.", hr);
+
+        std::vector<Instance> instances; instances.reserve(kInstanceCount);
+        for (UINT i=0; i<kInstanceCount; ++i) {
+            const UINT col = i % 120, row = i / 120;
+            const float x = (static_cast<float>(col)-59.5f)*1.8f;
+            const float z = 4.0f + static_cast<float>(row)*2.1f;
+            const float y = 0.4f + 0.35f*std::sin(static_cast<float>(i)*0.37f);
+            const float scale = 0.45f + 0.28f*(0.5f+0.5f*std::sin(static_cast<float>(i)*0.19f));
+            const float hue = static_cast<float>(i%7)/6.0f;
+            XMFLOAT4 color(0.12f+0.08f*hue, 0.35f+0.28f*(1.0f-hue), 0.55f+0.35f*hue, 0);
+            instances.push_back({XMFLOAT4(x,y,z,scale), XMFLOAT4(color.x,color.y,color.z,static_cast<float>(i)*0.17f)});
+        }
+        D3D11_BUFFER_DESC id{}; id.ByteWidth = static_cast<UINT>(instances.size()*sizeof(Instance));
+        id.Usage = D3D11_USAGE_IMMUTABLE; id.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+        D3D11_SUBRESOURCE_DATA ii{ instances.data(), 0, 0 };
+        hr = device_->CreateBuffer(&id, &ii, &instanceBuffer_);
+        return SUCCEEDED(hr) || Error(L"Не удалось создать instance buffer.", hr);
+    }
+
+    bool CreateShaders() {
+        static const char* source = R"(
+cbuffer Frame : register(b0) { row_major float4x4 viewProjection; float time; float3 pad; };
+struct VSIn {
+    float3 position : POSITION; float3 normal : NORMAL;
+    float4 positionScale : INSTANCEPOS; float4 colorPhase : COLOR;
+};
+struct VSOut { float4 position : SV_POSITION; float3 normal : NORMAL; float3 color : COLOR; float fog : TEXCOORD0; };
+VSOut VSMain(VSIn v) {
+    VSOut o;
+    float a = time * 0.22 + v.colorPhase.w;
+    float s = sin(a), c = cos(a);
+    float3 local = v.position * v.positionScale.w;
+    float3 rotated = float3(local.x*c-local.z*s, local.y, local.x*s+local.z*c);
+    float3 world = v.positionScale.xyz + rotated;
+    o.position = mul(viewProjection, float4(world,1));
+    o.normal = normalize(float3(v.normal.x*c-v.normal.z*s, v.normal.y, v.normal.x*s+v.normal.z*c));
+    o.color = v.colorPhase.rgb;
+    o.fog = saturate((world.z-35.0)/190.0);
+    return o;
+}
+float4 PSMain(VSOut i) : SV_TARGET {
+    float3 lightDir = normalize(float3(-0.45,0.85,-0.35));
+    float diffuse = saturate(dot(normalize(i.normal),lightDir));
+    float light = 0.24 + diffuse*0.76;
+    float3 color = i.color * light;
+    color = lerp(color, float3(0.025,0.055,0.11), i.fog);
+    return float4(color,1);
+}
+)";
+        ComPtr<ID3DBlob> vs, ps, errors;
+        HRESULT hr = D3DCompile(source, strlen(source), "XEngine02.hlsl", nullptr, nullptr,
+            "VSMain", "vs_4_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &vs, &errors);
+        if (FAILED(hr)) return ShaderError(L"Vertex shader", errors.Get(), hr);
+        errors.Reset();
+        hr = D3DCompile(source, strlen(source), "XEngine02.hlsl", nullptr, nullptr,
+            "PSMain", "ps_4_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &ps, &errors);
+        if (FAILED(hr)) return ShaderError(L"Pixel shader", errors.Get(), hr);
+        hr = device_->CreateVertexShader(vs->GetBufferPointer(),vs->GetBufferSize(),nullptr,&vs_);
+        if (FAILED(hr)) return Error(L"Не удалось создать vertex shader.",hr);
+        hr = device_->CreatePixelShader(ps->GetBufferPointer(),ps->GetBufferSize(),nullptr,&ps_);
+        if (FAILED(hr)) return Error(L"Не удалось создать pixel shader.",hr);
+        D3D11_INPUT_ELEMENT_DESC layout[] = {
+            {"POSITION",0,DXGI_FORMAT_R32G32B32_FLOAT,0,0,D3D11_INPUT_PER_VERTEX_DATA,0},
+            {"NORMAL",0,DXGI_FORMAT_R32G32B32_FLOAT,0,12,D3D11_INPUT_PER_VERTEX_DATA,0},
+            {"INSTANCEPOS",0,DXGI_FORMAT_R32G32B32A32_FLOAT,1,0,D3D11_INPUT_PER_INSTANCE_DATA,1},
+            {"COLOR",0,DXGI_FORMAT_R32G32B32A32_FLOAT,1,16,D3D11_INPUT_PER_INSTANCE_DATA,1}
+        };
+        hr = device_->CreateInputLayout(layout,ARRAYSIZE(layout),vs->GetBufferPointer(),vs->GetBufferSize(),&inputLayout_);
+        if (FAILED(hr)) return Error(L"Не удалось создать input layout.",hr);
+        D3D11_BUFFER_DESC cb{}; cb.ByteWidth=sizeof(FrameConstants); cb.Usage=D3D11_USAGE_DEFAULT; cb.BindFlags=D3D11_BIND_CONSTANT_BUFFER;
+        hr=device_->CreateBuffer(&cb,nullptr,&frameBuffer_);
+        return SUCCEEDED(hr) || Error(L"Не удалось создать constant buffer.",hr);
+    }
+
+    bool CreateStates() {
+        D3D11_DEPTH_STENCIL_DESC ds{}; ds.DepthEnable=TRUE; ds.DepthWriteMask=D3D11_DEPTH_WRITE_MASK_ALL; ds.DepthFunc=D3D11_COMPARISON_LESS;
+        HRESULT hr=device_->CreateDepthStencilState(&ds,&depthState_);
+        if(FAILED(hr)) return Error(L"Не удалось создать depth state.",hr);
+        D3D11_RASTERIZER_DESC rs{}; rs.FillMode=D3D11_FILL_SOLID; rs.CullMode=D3D11_CULL_BACK; rs.DepthClipEnable=TRUE;
+        hr=device_->CreateRasterizerState(&rs,&raster_);
+        return SUCCEEDED(hr) || Error(L"Не удалось создать rasterizer state.",hr);
+    }
+
+    void UpdateStats() {
+        ++frames_;
+        const auto now=clock::now();
+        const double elapsed=std::chrono::duration<double>(now-sample_).count();
+        if(elapsed<1.0) return;
+        fps_=frames_/elapsed; avgMs_=1000.0/fps_; frames_=0; sample_=now;
+        if(historyCount_) {
+            std::vector<double> sorted(history_.begin(),history_.begin()+historyCount_);
+            std::sort(sorted.begin(),sorted.end());
+            p95_=sorted[static_cast<size_t>(std::ceil(sorted.size()*0.95))-1];
+            size_t slow=(std::max)(static_cast<size_t>(1),static_cast<size_t>(std::ceil(sorted.size()*0.01)));
+            double sum=0; for(size_t i=sorted.size()-slow;i<sorted.size();++i) sum+=sorted[i];
+            low1_=1000.0/(sum/slow);
+        }
+        FILETIME a{},b{},c{},d{};
+        if(GetProcessTimes(GetCurrentProcess(),&a,&b,&c,&d)) {
+            ULONGLONG total=FileTime(c)+FileTime(d);
+            if(previousCpu_ && elapsed>0) {
+                DWORD n=GetActiveProcessorCount(ALL_PROCESSOR_GROUPS);
+                cpu_=n?((static_cast<double>(total-previousCpu_)/1e7)/(elapsed*n))*100.0:0;
+            }
+            previousCpu_=total;
+        }
+        PROCESS_MEMORY_COUNTERS_EX mem{}; mem.cb=sizeof(mem);
+        if(GetProcessMemoryInfo(GetCurrentProcess(),reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&mem),sizeof(mem)))
+            ram_=static_cast<double>(mem.WorkingSetSize)/(1024.0*1024.0);
+        if(adapter3_) {
+            DXGI_QUERY_VIDEO_MEMORY_INFO info{};
+            if(SUCCEEDED(adapter3_->QueryVideoMemoryInfo(0,DXGI_MEMORY_SEGMENT_GROUP_LOCAL,&info))) {
+                vram_=static_cast<double>(info.CurrentUsage)/(1024.0*1024.0);
+                budget_=static_cast<double>(info.Budget)/(1024.0*1024.0);
+            }
+        }
+        std::wstringstream s;
+        s<<L"X-Engine Alpha "<<kVersion<<L" | "<<std::fixed<<std::setprecision(1)<<fps_
+         <<L" FPS | "<<avgMs_<<L" ms | p95 "<<p95_<<L" ms | 1% low "<<low1_
+         <<L" | CPU "<<cpu_<<L"% | RAM "<<std::setprecision(0)<<ram_
+         <<L" MB | VRAM "<<vram_<<L"/"<<budget_<<L" MB | "<<kInstanceCount<<L" instances";
+        SetWindowTextW(hwnd_,s.str().c_str());
+    }
+
+    bool ShaderError(const wchar_t* stage,ID3DBlob* errors,HRESULT hr) {
+        std::wstring msg=stage; msg+=L" compilation failed.\n";
+        if(errors && errors->GetBufferPointer()) {
+            const char* p=static_cast<const char*>(errors->GetBufferPointer());
+            int n=MultiByteToWideChar(CP_UTF8,0,p,-1,nullptr,0);
+            if(n>1){std::wstring w(n,L'\0');MultiByteToWideChar(CP_UTF8,0,p,-1,w.data(),n);msg+=w;}
+        }
+        return Error(msg.c_str(),hr);
+    }
+    bool Error(const wchar_t* msg,HRESULT hr) {
+        wchar_t code[64]{}; swprintf_s(code,L"\nHRESULT: 0x%08X",static_cast<unsigned>(hr));
+        std::wstring full=msg; full+=code;
+        MessageBoxW(hwnd_,full.c_str(),L"X-Engine 0.0.2",MB_ICONERROR); return false;
+    }
+
+    HWND hwnd_{}; UINT width_{},height_{},vertexCount_{};
+    bool healthy_{true},warp_{};
+    D3D_FEATURE_LEVEL featureLevel_{};
+    ComPtr<ID3D11Device> device_; ComPtr<ID3D11DeviceContext> context_; ComPtr<IDXGISwapChain> swap_;
+    ComPtr<IDXGIAdapter3> adapter3_;
+    ComPtr<ID3D11RenderTargetView> rtv_; ComPtr<ID3D11Texture2D> depth_; ComPtr<ID3D11DepthStencilView> dsv_;
+    ComPtr<ID3D11Buffer> vertexBuffer_,instanceBuffer_,frameBuffer_;
+    ComPtr<ID3D11VertexShader> vs_; ComPtr<ID3D11PixelShader> ps_; ComPtr<ID3D11InputLayout> inputLayout_;
+    ComPtr<ID3D11DepthStencilState> depthState_; ComPtr<ID3D11RasterizerState> raster_;
+    clock::time_point start_{},lastFrame_{},sample_{};
+    std::array<double,kFrameHistory> history_{}; size_t historyWrite_{},historyCount_{}; unsigned frames_{};
+    ULONGLONG previousCpu_{};
+    double fps_{},avgMs_{},p95_{},low1_{},cpu_{},ram_{},vram_{},budget_{};
+};
+
+BenchRenderer renderer;
+LRESULT CALLBACK WndProc(HWND h,UINT m,WPARAM w,LPARAM l) {
+    if(m==WM_SIZE){if(w!=SIZE_MINIMIZED) renderer.Resize(LOWORD(l),HIWORD(l));return 0;}
+    if(m==WM_ERASEBKGND)return 1;
+    if(m==WM_DESTROY){PostQuitMessage(0);return 0;}
+    return DefWindowProcW(h,m,w,l);
+}
+int WINAPI wWinMain(HINSTANCE inst,HINSTANCE,PWSTR,int show) {
+    const wchar_t* cls=L"XEngineBench02";
+    WNDCLASSEXW wc{sizeof(wc)}; wc.lpfnWndProc=WndProc; wc.hInstance=inst; wc.hCursor=LoadCursorW(nullptr,IDC_ARROW); wc.lpszClassName=cls;
+    if(!RegisterClassExW(&wc)) return 1;
+    HWND h=CreateWindowExW(0,cls,L"X-Engine Alpha 0.0.2",WS_OVERLAPPEDWINDOW,CW_USEDEFAULT,CW_USEDEFAULT,1280,800,nullptr,nullptr,inst,nullptr);
+    if(!h)return 2;
+    if(!renderer.Initialize(h))return 3;
+    ShowWindow(h,show); UpdateWindow(h);
+    MSG msg{}; bool running=true;
+    while(running){
+        while(PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)){if(msg.message==WM_QUIT){running=false;break;}TranslateMessage(&msg);DispatchMessageW(&msg);}
+        if(running){renderer.Render();if(!renderer.Healthy())running=false;}
+    }
+    return static_cast<int>(msg.wParam);
+}
