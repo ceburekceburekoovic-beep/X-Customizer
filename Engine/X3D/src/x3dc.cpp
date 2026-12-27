@@ -52,7 +52,7 @@ public:
         return one(Kind::Unknown);
     }
 };
-struct Value { enum Type{Atom,Call,Tuple} type=Atom; std::string text; std::vector<Value> args; int line=1,col=1; };
+struct Value { enum Type{Atom,Call,Tuple} type=Atom; std::string text; std::vector<Value> args; std::vector<std::string> argNames; int line=1,col=1; };
 struct Statement { std::string name,label; bool assignment=false; Value value; std::vector<Statement> children; int line=1,col=1; };
 struct Document { std::string version; std::vector<Statement> statements; };
 
@@ -64,23 +64,48 @@ class Parser {
     std::string describe()const{return t.kind==Kind::End?"конец файла":"'"+t.text+"'";}
     void error(std::string m){errors.push_back({t.line,t.column,std::move(m)});}
     bool nameToken()const{return t.kind==Kind::Identifier||t.kind==Kind::String;}
+    Value parseValueTail(Value v){
+        while(t.kind==Kind::Dot){advance();if(t.kind!=Kind::Identifier){error("После '.' ожидалась часть имени");break;}v.text+="."+t.text;advance();}
+        if(t.kind==Kind::LParen){
+            v.type=Value::Call;advance();
+            if(t.kind!=Kind::RParen){
+                for(;;){
+                    if(t.kind==Kind::Identifier){
+                        Token first=t;advance();
+                        if(accept(Kind::Equal)){
+                            v.argNames.push_back(first.text);
+                            v.args.push_back(parseValue());
+                        }else{
+                            Value arg;arg.text=first.text;arg.line=first.line;arg.col=first.column;
+                            v.argNames.emplace_back();
+                            v.args.push_back(parseValueTail(std::move(arg)));
+                        }
+                    }else{
+                        v.argNames.emplace_back();
+                        v.args.push_back(parseValue());
+                    }
+                    if(!accept(Kind::Comma))break;
+                }
+            }
+            expect(Kind::RParen,")");
+        }
+        return v;
+    }
     Value parseValue(){
         Value v;v.line=t.line;v.col=t.column;
         if(t.kind==Kind::Minus){
             advance();
-            if(t.kind==Kind::Number){v.text="-"+t.text;advance();if(t.kind==Kind::Identifier){v.text+=t.text;advance();}return v;}
+            if(t.kind==Kind::Number){v.text="-"+t.text;advance();if(t.kind==Kind::Identifier){v.text+=t.text;advance();}return parseValueTail(std::move(v));}
             error("После '-' ожидалось число");return v;
         }
         if(t.kind==Kind::Number||t.kind==Kind::String||t.kind==Kind::Identifier){
             v.text=t.text;advance();
             if(t.kind==Kind::Identifier&&!v.text.empty()&&std::isdigit((unsigned char)v.text[0])){v.text+=t.text;advance();}
-            while(t.kind==Kind::Dot){advance();if(t.kind!=Kind::Identifier){error("После '.' ожидалась часть имени");break;}v.text+="."+t.text;advance();}
-            if(t.kind==Kind::LParen){v.type=Value::Call;advance();if(t.kind!=Kind::RParen){for(;;){v.args.push_back(parseValue());if(!accept(Kind::Comma))break;}}expect(Kind::RParen,")");}
-            return v;
+            return parseValueTail(std::move(v));
         }
         if(t.kind==Kind::LParen||t.kind==Kind::LBracket){
             Kind close=t.kind==Kind::LParen?Kind::RParen:Kind::RBracket;v.type=Value::Tuple;advance();
-            if(t.kind!=close){for(;;){v.args.push_back(parseValue());if(!accept(Kind::Comma))break;}}
+            if(t.kind!=close){for(;;){v.args.push_back(parseValue());v.argNames.emplace_back();if(!accept(Kind::Comma))break;}}
             expect(close,close==Kind::RParen?")":"]");return v;
         }
         error("Ожидалось значение");if(t.kind!=Kind::End)advance();return v;
