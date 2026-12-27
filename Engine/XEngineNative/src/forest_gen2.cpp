@@ -75,6 +75,43 @@ class ForestApp {
      quad(p0,q0,q1,p1,color);
    }
  }
+
+ void smoothTube(XMFLOAT3 a,XMFLOAT3 b,float r0,float r1,int seg,XMFLOAT4 color){
+   XMVECTOR A=XMLoadFloat3(&a),B=XMLoadFloat3(&b),axis=XMVector3Normalize(B-A);
+   XMVECTOR ref=fabsf(XMVectorGetY(axis))<0.88f?XMVectorSet(0,1,0,0):XMVectorSet(1,0,0,0);
+   XMVECTOR U=XMVector3Normalize(XMVector3Cross(axis,ref)),V=XMVector3Normalize(XMVector3Cross(axis,U));
+   XMFLOAT3 u,v;XMStoreFloat3(&u,U);XMStoreFloat3(&v,V);
+   auto emit=[&](XMFLOAT3 p,XMFLOAT3 n){vertices.push_back({p,n,color});};
+   for(int i=0;i<seg;i++){
+     float t0=XM_2PI*i/seg,t1=XM_2PI*(i+1)/seg;
+     XMFLOAT3 n0{u.x*cosf(t0)+v.x*sinf(t0),u.y*cosf(t0)+v.y*sinf(t0),u.z*cosf(t0)+v.z*sinf(t0)};
+     XMFLOAT3 n1{u.x*cosf(t1)+v.x*sinf(t1),u.y*cosf(t1)+v.y*sinf(t1),u.z*cosf(t1)+v.z*sinf(t1)};
+     XMFLOAT3 p0{a.x+n0.x*r0,a.y+n0.y*r0,a.z+n0.z*r0},p1{a.x+n1.x*r0,a.y+n1.y*r0,a.z+n1.z*r0};
+     XMFLOAT3 q0{b.x+n0.x*r1,b.y+n0.y*r1,b.z+n0.z*r1},q1{b.x+n1.x*r1,b.y+n1.y*r1,b.z+n1.z*r1};
+     emit(p0,n0);emit(q0,n0);emit(q1,n1);emit(p0,n0);emit(q1,n1);emit(p1,n1);
+   }
+ }
+ void needleSprig(XMFLOAT3 origin,XMFLOAT3 axis,float scale,unsigned seed,XMFLOAT4 color){
+   XMVECTOR A=XMVector3Normalize(XMLoadFloat3(&axis));
+   XMVECTOR ref=fabsf(XMVectorGetY(A))<0.82f?XMVectorSet(0,1,0,0):XMVectorSet(1,0,0,0);
+   XMVECTOR S=XMVector3Normalize(XMVector3Cross(A,ref));
+   XMVECTOR U=XMVector3Normalize(XMVector3Cross(S,A));
+   XMFLOAT3 side,up;XMStoreFloat3(&side,S);XMStoreFloat3(&up,U);
+   for(int i=0;i<6;i++){
+     float t=0.16f+i*0.145f;
+     float len=scale*(0.30f+0.12f*hashf(seed+i*13));
+     for(int sign=-1;sign<=1;sign+=2){
+       float spread=(0.50f+0.16f*hashf(seed+i*29+sign))*len;
+       XMFLOAT3 base{origin.x+axis.x*t,origin.y+axis.y*t,origin.z+axis.z*t};
+       XMFLOAT3 tip{base.x+side.x*spread*sign+up.x*len*0.20f,base.y+side.y*spread*sign+up.y*len*0.20f,base.z+side.z*spread*sign+up.z*len*0.20f};
+       XMFLOAT3 width{up.x*len*0.055f,up.y*len*0.055f,up.z*len*0.055f};
+       XMFLOAT3 left{base.x+width.x,base.y+width.y,base.z+width.z},right{base.x-width.x,base.y-width.y,base.z-width.z};
+       XMFLOAT4 varied=color;float shade=0.84f+0.28f*hashf(seed+i*7+sign*3);
+       varied.x*=shade;varied.y*=shade;varied.z*=shade;
+       tri(base,tip,left,varied);tri(base,right,tip,varied);
+     }
+   }
+ }
  void ellipsoid(XMFLOAT3 c,XMFLOAT3 r,int slices,int stacks,XMFLOAT4 color){
    for(int y=0;y<stacks;y++){
      float v0=-XM_PIDIV2+XM_PI*y/stacks,v1=-XM_PIDIV2+XM_PI*(y+1)/stacks;
