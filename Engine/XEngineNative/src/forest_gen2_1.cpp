@@ -138,7 +138,8 @@ class ForestApp {
                 {x+cosf(a)*0.14f*scale,0.86f*scale,z+sinf(a)*0.14f*scale},
                 0.14f*scale,0.055f*scale,7,barkLight);
    }
-   const bool distant=(z>72.0f||fabsf(x)>17.0f);\n   const int tiers=scale<0.62f?5:(distant?6:10);
+   const bool distant=(z>72.0f||fabsf(x)>17.0f);
+   const int tiers=scale<0.62f?5:(distant?6:10);
    for(int tier=0;tier<tiers;tier++){
      float t=float(tier)/(tiers-1);
      float y=h*(0.17f+t*0.73f);
