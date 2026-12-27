@@ -1,38 +1,75 @@
-name: X3D Compiler CI
+name: X3D + X-Engine Experimental Lab
+
 on:
   push:
     branches: [x3d-language-0.1]
     paths:
       - 'Engine/X3D/**'
+      - 'Engine/XEngineNative/**'
       - '.github/workflows/x3d-compiler.yml'
   workflow_dispatch:
+
 jobs:
-  build-windows:
+  build-test-package:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Configure
-        run: cmake -S Engine/X3D -B build -A x64
-      - name: Build
-        run: cmake --build build --config Release
-      - name: Test
-        run: ctest --test-dir build -C Release --output-on-failure
-      - name: Prepare package
+
+      - name: Configure X3D compiler
+        run: cmake -S Engine/X3D -B build/x3d -A x64
+
+      - name: Build X3D compiler
+        run: cmake --build build/x3d --config Release
+
+      - name: Test X3D parser and scene files
+        run: ctest --test-dir build/x3d -C Release --output-on-failure
+
+      - name: Configure X-Engine
+        run: cmake -S Engine/XEngineNative -B build/xengine -A x64
+
+      - name: Build X-Engine Forest Gen 2.1
+        run: cmake --build build/xengine --config Release --target XEngineForestGen21
+
+      - name: Verify binaries and runtime dependencies
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path dist/X3D-Compiler-0.1 | Out-Null
-          Copy-Item build/Release/x3dc.exe dist/X3D-Compiler-0.1/
-          Copy-Item Engine/X3D/README_RU.md dist/X3D-Compiler-0.1/
-          Copy-Item Engine/X3D/Examples/winter_forest.x3dscene dist/X3D-Compiler-0.1/
-          @'
-          @echo off
-          x3dc.exe winter_forest.x3dscene --validate
-          pause
-          '@ | Set-Content -Encoding ASCII dist/X3D-Compiler-0.1/Проверить-сцену.bat
-      - name: Upload Windows package
+          $bins = @("build/x3d/Release/x3dc.exe", "build/xengine/Release/XEngineForestGen21.exe")
+          foreach ($bin in $bins) {
+            if (!(Test-Path $bin)) { throw "Missing executable: $bin" }
+            if ((Get-Item $bin).Length -lt 10000) { throw "Executable unexpectedly small: $bin" }
+            $deps = (& dumpbin /dependents $bin | Out-String)
+            if ($deps -match "VCRUNTIME140|MSVCP140") { throw "Unexpected dynamic MSVC runtime dependency in $bin" }
+          }
+
+      - name: Assemble unified package
+        shell: pwsh
+        run: |
+          $pkg = "dist/X3D-XEngine-Lab-Alpha-0.2"
+          New-Item -ItemType Directory -Force -Path $pkg | Out-Null
+          Copy-Item "build/x3d/Release/x3dc.exe" "$pkg/x3dc.exe"
+          Copy-Item "build/xengine/Release/XEngineForestGen21.exe" "$pkg/XEngineForestGen21.exe"
+          Copy-Item "Engine/X3D/Package/START_X3D_XENGINE.bat" "$pkg/START_X3D_XENGINE.bat"
+          Copy-Item "Engine/X3D/Package/README_RU.md" "$pkg/README_RU.md"
+          Copy-Item "Engine/X3D/Examples/alpine_winter_valley.x3dscene" "$pkg/alpine_winter_valley.x3dscene"
+          Copy-Item "Engine/X3D/Examples/winter_forest.x3dscene" "$pkg/winter_forest.x3dscene"
+          Copy-Item "Engine/XEngineNative/README_FOREST_GEN2_1_RU.md" "$pkg/XENGINE_README_RU.md"
+          @(
+            "X3D + X-Engine Experimental Lab Alpha 0.2"
+            "Target: Windows x64"
+            "X3D parser and renderer are packaged together."
+            "The launcher validates the X3D scene before starting the renderer."
+            "Runtime X3D scene loading is not implemented yet."
+            "Commit: $env:GITHUB_SHA"
+          ) | Set-Content "$pkg/BUILD_INFO.txt" -Encoding UTF8
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Compress-Archive -Path "$pkg/*" -DestinationPath "dist/X3D-XEngine-Lab-Alpha-0.2-win-x64.zip" -Force
+          if (!(Test-Path "dist/X3D-XEngine-Lab-Alpha-0.2-win-x64.zip")) { throw "ZIP was not created." }
+          if ((Get-Item "dist/X3D-XEngine-Lab-Alpha-0.2-win-x64.zip").Length -lt 100000) { throw "ZIP is unexpectedly small." }
+
+      - name: Upload single combined ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: X3D-Compiler-0.1-Windows-x64
-          path: dist/X3D-Compiler-0.1/
+          name: X3D-XEngine-Lab-Alpha-0.2-win-x64
+          path: dist/X3D-XEngine-Lab-Alpha-0.2-win-x64.zip
           if-no-files-found: error
           retention-days: 30
