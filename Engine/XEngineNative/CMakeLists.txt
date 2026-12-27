@@ -16,3 +16,5 @@ xengine_target(XEngineBench src/bench.cpp)
 xengine_target(XEngineForest src/forest.cpp)
 xengine_target(XEngineForestGen2 src/forest_gen2.cpp)
 xengine_target(XEngineForestGen21 src/forest_gen2_1.cpp)
+
+xengine_target(XEngineLivingWinterForest src/living_winter_forest.cpp)
