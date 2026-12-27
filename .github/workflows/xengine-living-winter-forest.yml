@@ -1,0 +1,43 @@
+name: X-Engine Living Winter Forest Alpha 0.1
+on:
+  push:
+    branches: [xengine-living-winter-forest-alpha-0.1]
+    paths:
+      - 'Engine/XEngineNative/**'
+      - '.github/workflows/xengine-living-winter-forest.yml'
+  workflow_dispatch:
+jobs:
+  build-package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S Engine/XEngineNative -B build/living-forest -A x64
+      - name: Build
+        run: cmake --build build/living-forest --config Release --target XEngineLivingWinterForest
+      - name: Verify executable
+        shell: pwsh
+        run: |
+          $bin = "build/living-forest/Release/XEngineLivingWinterForest.exe"
+          if (!(Test-Path $bin)) { throw "Missing $bin" }
+          $bytes = [IO.File]::ReadAllBytes((Resolve-Path $bin))
+          $pe = [BitConverter]::ToInt32($bytes, 0x3c)
+          if ([BitConverter]::ToUInt16($bytes, $pe + 4) -ne 0x8664) { throw "Not x64" }
+          if ((Get-Item $bin).Length -lt 20000) { throw "Executable too small" }
+      - name: Package
+        shell: pwsh
+        run: |
+          $pkg = "dist/X-Engine-Living-Winter-Forest-Alpha-0.1"
+          New-Item -ItemType Directory -Force -Path $pkg | Out-Null
+          Copy-Item "build/living-forest/Release/XEngineLivingWinterForest.exe" "$pkg/X-Engine-Living-Winter-Forest.exe"
+          Copy-Item "Engine/X3D/Package/START_LIVING_WINTER_FOREST.bat" "$pkg/START.bat"
+          Copy-Item "Engine/X3D/Package/LIVING_WINTER_FOREST_README_RU.md" "$pkg/README_RU.md"
+          @("X-Engine Living Winter Forest Alpha 0.1","Windows x64","Direct3D 11","Build: $env:GITHUB_SHA","Prototype: layered 2.5D scene, cursor-driven branch response, snow shedding and falling flakes.") | Set-Content "$pkg/BUILD_INFO.txt" -Encoding UTF8
+          Compress-Archive -Path "$pkg/*" -DestinationPath "dist/X-Engine-Living-Winter-Forest-Alpha-0.1-win-x64.zip" -Force
+          if ((Get-Item "dist/X-Engine-Living-Winter-Forest-Alpha-0.1-win-x64.zip").Length -lt 20000) { throw "ZIP too small" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: X-Engine-Living-Winter-Forest-Alpha-0.1-win-x64
+          path: dist/X-Engine-Living-Winter-Forest-Alpha-0.1-win-x64.zip
+          if-no-files-found: error
+          retention-days: 30
