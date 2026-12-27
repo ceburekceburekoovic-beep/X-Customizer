@@ -96,6 +96,27 @@ jobs:
           name: X-Engine-Alpha-0.0.7-win-x64
           path: Releases/0.0.7/**
           if-no-files-found: error
+      - name: Assemble X-Engine Forest Alpha 0.0.8
+        shell: pwsh
+        run: |
+          $release = "Releases/0.0.8"
+          New-Item -ItemType Directory -Force -Path $release | Out-Null
+          Copy-Item "build/XEngineNative/Release/XEngineForest.exe" "$release/XEngineForest.exe" -Force
+          @(
+            "X-Engine Forest Alpha 0.0.8"
+            "Scene: snowy pine forest path with procedural geometry, snow-covered branches, lanterns, atmospheric fog and 18000 GPU-instanced falling snow particles"
+            "Renderer: native Win32 + Direct3D 11, Shader Model 4.0"
+            "Target: Windows x64"
+            "Built from commit: $env:GITHUB_SHA"
+          ) | Set-Content "$release/BUILD_INFO.txt" -Encoding UTF8
+          Copy-Item "Engine/XEngineNative/README_FOREST_RU.md" "$release/README_RU.md" -Force
+          if (-not (Test-Path "$release/XEngineForest.exe")) { throw "Forest renderer executable missing." }
+      - name: Upload X-Engine Forest Alpha 0.0.8
+        uses: actions/upload-artifact@v4
+        with:
+          name: X-Engine-Forest-Alpha-0.0.8-win-x64
+          path: Releases/0.0.8/**
+          if-no-files-found: error
       - name: Upload Windows app
         uses: actions/upload-artifact@v4
         with:
