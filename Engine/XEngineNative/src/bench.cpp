@@ -78,6 +78,7 @@ public:
     }
 
     bool Healthy() const { return healthy_; }
+    void ToggleBloom() { bloomEnabled_ = !bloomEnabled_; }
 
     void Resize(UINT w, UINT h) {
         if (!swap_ || !w || !h) return;
@@ -88,6 +89,7 @@ public:
         dsv_.Reset(); depth_.Reset();
         HRESULT hr = swap_->ResizeBuffers(0, width_, height_, DXGI_FORMAT_UNKNOWN, 0);
         if (FAILED(hr)) { healthy_ = false; Error(L"ResizeBuffers завершился ошибкой.", hr); return; }
+        backBuffer_.Reset();
         if (!CreateTargets()) healthy_ = false;
     }
 
@@ -168,6 +170,7 @@ private:
         ComPtr<ID3D11Texture2D> back;
         HRESULT hr = swap_->GetBuffer(0, IID_PPV_ARGS(&back));
         if (FAILED(hr)) return Error(L"Не удалось получить back buffer.", hr);
+        backBuffer_ = back;
         hr = device_->CreateRenderTargetView(back.Get(), nullptr, &rtv_);
         if (FAILED(hr)) return Error(L"Не удалось создать RTV.", hr);
         D3D11_TEXTURE2D_DESC sd{};
@@ -366,6 +369,11 @@ float4 Composite(O i):SV_TARGET { float3 base=A.Sample(S,i.uv).rgb; float3 glow=
     }
 
     void RunBloom() {
+        if (!bloomEnabled_) {
+            context_->OMSetRenderTargets(0,nullptr,nullptr);
+            context_->CopyResource(backBuffer_.Get(),sceneTexture_.Get());
+            return;
+        }
         BloomPass(bloomExtract_.Get(),sceneSrv_.Get(),nullptr,bloomRtvA_.Get());
         BloomPass(bloomBlurX_.Get(),bloomSrvA_.Get(),nullptr,bloomRtvB_.Get());
         BloomPass(bloomBlurY_.Get(),bloomSrvB_.Get(),nullptr,bloomRtvA_.Get());
@@ -456,7 +464,7 @@ float4 Composite(O i):SV_TARGET { float3 base=A.Sample(S,i.uv).rgb; float3 glow=
         std::wstringstream s;
         s<<L"X-Engine Alpha "<<kVersion<<L" | "<<std::fixed<<std::setprecision(1)<<fps_
          <<L" FPS | "<<avgMs_<<L" ms | p95 "<<p95_<<L" ms | 1% low "<<low1_
-         <<L" | GPU "<<gpuMs_<<L" ms | CPU "<<cpu_<<L"% | RAM "<<std::setprecision(0)<<ram_
+         <<L" | Bloom "<<(bloomEnabled_?L"ON":L"OFF")<<L" | GPU "<<gpuMs_<<L" ms | CPU "<<cpu_<<L"% | RAM "<<std::setprecision(0)<<ram_
          <<L" MB | VRAM "<<vram_<<L"/"<<budget_<<L" MB | "<<kInstanceCount<<L" instances";
         SetWindowTextW(hwnd_,s.str().c_str());
     }
@@ -477,11 +485,11 @@ float4 Composite(O i):SV_TARGET { float3 base=A.Sample(S,i.uv).rgb; float3 glow=
     }
 
     HWND hwnd_{}; UINT width_{},height_{},vertexCount_{};
-    bool healthy_{true},warp_{};
+    bool healthy_{true},warp_{},bloomEnabled_{true};
     D3D_FEATURE_LEVEL featureLevel_{};
     ComPtr<ID3D11Device> device_; ComPtr<ID3D11DeviceContext> context_; ComPtr<IDXGISwapChain> swap_;
     ComPtr<IDXGIAdapter3> adapter3_;
-    ComPtr<ID3D11RenderTargetView> rtv_,sceneRtv_,bloomRtvA_,bloomRtvB_; ComPtr<ID3D11Texture2D> depth_,sceneTexture_,bloomTexA_,bloomTexB_; ComPtr<ID3D11ShaderResourceView> sceneSrv_,bloomSrvA_,bloomSrvB_; ComPtr<ID3D11DepthStencilView> dsv_;
+    ComPtr<ID3D11RenderTargetView> rtv_,sceneRtv_,bloomRtvA_,bloomRtvB_; ComPtr<ID3D11Texture2D> backBuffer_,depth_,sceneTexture_,bloomTexA_,bloomTexB_; ComPtr<ID3D11ShaderResourceView> sceneSrv_,bloomSrvA_,bloomSrvB_; ComPtr<ID3D11DepthStencilView> dsv_;
     ComPtr<ID3D11VertexShader> bloomVs_; ComPtr<ID3D11PixelShader> bloomExtract_,bloomBlurX_,bloomBlurY_,bloomComposite_; ComPtr<ID3D11SamplerState> bloomSampler_;
     ComPtr<ID3D11Buffer> vertexBuffer_,instanceBuffer_,frameBuffer_;
     ComPtr<ID3D11VertexShader> vs_; ComPtr<ID3D11PixelShader> ps_; ComPtr<ID3D11InputLayout> inputLayout_;
@@ -499,6 +507,7 @@ BenchRenderer renderer;
 LRESULT CALLBACK WndProc(HWND h,UINT m,WPARAM w,LPARAM l) {
     if(m==WM_SIZE){if(w!=SIZE_MINIMIZED) renderer.Resize(LOWORD(l),HIWORD(l));return 0;}
     if(m==WM_ERASEBKGND)return 1;
+    if(m==WM_KEYDOWN && w==VK_F1){renderer.ToggleBloom();return 0;}
     if(m==WM_DESTROY){PostQuitMessage(0);return 0;}
     return DefWindowProcW(h,m,w,l);
 }
