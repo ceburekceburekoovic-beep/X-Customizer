@@ -44,7 +44,7 @@ class LivingForest {
    tri(a,c,d);tri(a,d,e);
  }
  void makeTree(float cx,float base,float scale,int seed,float z,float shade){
-   // Layered silhouette trees: trunk and broad, irregular boughs.
+   // Layered silhouette trees: trunk and broad, irregular boughs. Alpha 0.1 compile-fix rebuild.
    float trunkTop=base+scale*1.72f;
    thickSegment(cx,base,cx+scale*.015f,trunkTop,scale*.025f,z,0.20f*shade,0.27f*shade,0.24f*shade);
    for(int i=0;i<8;i++){
