@@ -22,6 +22,7 @@ using Microsoft::WRL::ComPtr;
 using namespace DirectX;
 
 constexpr UINT SnowCount=18000;
+constexpr UINT HalfSnowCount=SnowCount/2;
 struct Vertex { XMFLOAT3 p,n; XMFLOAT4 c; };
 struct Snow { XMFLOAT4 pSize, phase; };
 struct Frame { XMFLOAT4X4 vp; XMFLOAT4X4 view; XMFLOAT4 cameraPos; float time; float pad[3]; };
@@ -104,8 +105,8 @@ class ForestApp {
        float spread=(0.50f+0.16f*hashf(seed+i*29+sign))*len;
        XMFLOAT3 base{origin.x+axis.x*t,origin.y+axis.y*t,origin.z+axis.z*t};
        XMFLOAT3 tip{base.x+side.x*spread*sign+up.x*len*0.20f,base.y+side.y*spread*sign+up.y*len*0.20f,base.z+side.z*spread*sign+up.z*len*0.20f};
-       XMFLOAT3 width{up.x*len*0.055f,up.y*len*0.055f,up.z*len*0.055f};
-       XMFLOAT3 left{base.x+width.x,base.y+width.y,base.z+width.z},right{base.x-width.x,base.y-width.y,base.z-width.z};
+       XMFLOAT3 bladeWidth{up.x*len*0.055f,up.y*len*0.055f,up.z*len*0.055f};
+       XMFLOAT3 left{base.x+bladeWidth.x,base.y+bladeWidth.y,base.z+bladeWidth.z},right{base.x-bladeWidth.x,base.y-bladeWidth.y,base.z-bladeWidth.z};
        XMFLOAT4 varied=color;float shade=0.84f+0.28f*hashf(seed+i*7+sign*3);
        varied.x*=shade;varied.y*=shade;varied.z*=shade;
        tri(base,tip,left,varied);tri(base,right,tip,varied);
