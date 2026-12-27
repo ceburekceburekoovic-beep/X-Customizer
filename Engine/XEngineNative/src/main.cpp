@@ -4,6 +4,7 @@
 #include <dxgi.h>
 #include <wrl/client.h>
 #include <chrono>
+#include <cstring>
 #include <string>
 #include <sstream>
 
