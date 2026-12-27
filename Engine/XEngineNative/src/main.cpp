@@ -1,16 +1,19 @@
 #include <windows.h>
 #include <d3d11.h>
 #include <d3dcompiler.h>
-#include <dxgi.h>
+#include <dxgi1_4.h>
+#include <psapi.h>
 #include <wrl/client.h>
 #include <chrono>
 #include <cstring>
 #include <string>
 #include <sstream>
+#include <iomanip>
 
 #pragma comment(lib, "d3d11.lib")
 #pragma comment(lib, "dxgi.lib")
 #pragma comment(lib, "d3dcompiler.lib")
+#pragma comment(lib, "psapi.lib")
 
 using Microsoft::WRL::ComPtr;
 
@@ -69,6 +72,14 @@ public:
         if (FAILED(hr)) return Fail(L"Не удалось создать D3D11 device/swap chain.", hr);
 
         featureLevel_ = obtained;
+        {
+            ComPtr<IDXGIDevice> dxgiDevice;
+            ComPtr<IDXGIAdapter> adapter;
+            if (SUCCEEDED(device_.As(&dxgiDevice)) &&
+                SUCCEEDED(dxgiDevice->GetAdapter(&adapter))) {
+                adapter.As(&adapter3_);
+            }
+        }
         if (!CreateRenderTarget()) return false;
         if (!CreateShaders()) return false;
         if (!CreateConstants()) return false;
@@ -96,6 +107,7 @@ public:
         context_->PSSetConstantBuffers(0, 1, &cb);
         context_->Draw(3, 0);
         swapChain_->Present(1, 0);
+        UpdateDiagnostics();
     }
 
     void Resize(UINT width, UINT height) {
@@ -128,6 +140,68 @@ public:
     }
 
 private:
+    static ULONGLONG FileTimeValue(const FILETIME& value) {
+        ULARGE_INTEGER number{};
+        number.LowPart = value.dwLowDateTime;
+        number.HighPart = value.dwHighDateTime;
+        return number.QuadPart;
+    }
+
+    void UpdateDiagnostics() {
+        ++framesSinceSample_;
+        const auto now = std::chrono::steady_clock::now();
+        const double elapsed = std::chrono::duration<double>(now - diagnosticsSample_).count();
+        if (elapsed < 1.0) return;
+
+        fps_ = static_cast<double>(framesSinceSample_) / elapsed;
+        frameMs_ = framesSinceSample_ ? (elapsed * 1000.0 / framesSinceSample_) : 0.0;
+        framesSinceSample_ = 0;
+        diagnosticsSample_ = now;
+
+        FILETIME creation{}, exit{}, kernel{}, user{};
+        if (GetProcessTimes(GetCurrentProcess(), &creation, &exit, &kernel, &user)) {
+            const ULONGLONG processTime = FileTimeValue(kernel) + FileTimeValue(user);
+            if (previousCpuSample_ != 0 && elapsed > 0.0) {
+                const ULONGLONG delta = processTime - previousCpuSample_;
+                const double cpuSeconds = static_cast<double>(delta) / 10000000.0;
+                const DWORD processors = GetActiveProcessorCount(ALL_PROCESSOR_GROUPS);
+                cpuPercent_ = processors
+                    ? (cpuSeconds / (elapsed * processors)) * 100.0
+                    : 0.0;
+            }
+            previousCpuSample_ = processTime;
+        }
+
+        PROCESS_MEMORY_COUNTERS_EX memory{};
+        memory.cb = sizeof(memory);
+        if (GetProcessMemoryInfo(GetCurrentProcess(),
+            reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&memory), sizeof(memory))) {
+            ramMb_ = static_cast<double>(memory.WorkingSetSize) / (1024.0 * 1024.0);
+        }
+
+        if (adapter3_) {
+            DXGI_QUERY_VIDEO_MEMORY_INFO info{};
+            if (SUCCEEDED(adapter3_->QueryVideoMemoryInfo(
+                0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, &info))) {
+                vramUsedMb_ = static_cast<double>(info.CurrentUsage) / (1024.0 * 1024.0);
+                vramBudgetMb_ = static_cast<double>(info.Budget) / (1024.0 * 1024.0);
+                hasVramInfo_ = true;
+            }
+        }
+
+        std::wstringstream title;
+        title << L"X-Engine Lab | " << AdapterName()
+              << L" | " << std::fixed << std::setprecision(1)
+              << fps_ << L" FPS | " << frameMs_ << L" ms"
+              << L" | CPU " << cpuPercent_ << L"%"
+              << L" | RAM " << std::setprecision(0) << ramMb_ << L" MB";
+        if (hasVramInfo_) {
+            title << L" | VRAM " << std::setprecision(0)
+                  << vramUsedMb_ << L"/" << vramBudgetMb_ << L" MB";
+        }
+        title << (usingWarp_ ? L" | WARP" : L" | D3D11");
+        SetWindowTextW(window_, title.str().c_str());
+    }
     bool Fail(const wchar_t* message, HRESULT hr) {
         wchar_t buffer[256]{};
         swprintf_s(buffer, L"%s\nHRESULT: 0x%08X", message, static_cast<unsigned>(hr));
@@ -238,6 +312,12 @@ float4 PSMain(VSOut input) : SV_TARGET {
     bool usingWarp_{ false };
     D3D_FEATURE_LEVEL featureLevel_{};
     std::chrono::steady_clock::time_point start_{};
+    std::chrono::steady_clock::time_point diagnosticsSample_{ std::chrono::steady_clock::now() };
+    unsigned framesSinceSample_{};
+    double fps_{}, frameMs_{}, cpuPercent_{}, ramMb_{}, vramUsedMb_{}, vramBudgetMb_{};
+    ULONGLONG previousCpuSample_{};
+    bool hasVramInfo_{};
+    ComPtr<IDXGIAdapter3> adapter3_;
     ComPtr<ID3D11Device> device_;
     ComPtr<ID3D11DeviceContext> context_;
     ComPtr<IDXGISwapChain> swapChain_;
