@@ -1,0 +1,21 @@
+x3d 0.1;
+world "RainyNightCity" {
+ render { api = d3d11; quality = cinematic; tone_mapping = aces; shadows = high; anti_aliasing = taa; reflections = screen_space_and_probes; resolution_scale = 1.0; }
+ camera "street" { position = (1.6m, 1.72m, -8m); look_at = (0m, 2.2m, 18m); fov = 66deg; aperture = 2.8; focus_distance = 16m; }
+ environment { sky = night_cloudy; exposure = 0.42; fog = urban_haze(density = 0.003); rain = steady; }
+ material "wet_asphalt" { model = pbr; base_color = rgb(0.055, 0.062, 0.068); roughness = 0.19; normal = puddle_ripples(scale = 0.4); clearcoat = 0.24; }
+ material "aged_concrete" { model = pbr; base_color = rgb(0.34, 0.33, 0.31); roughness = 0.91; normal = concrete_pores(scale = 12); }
+ material "glass" { model = pbr; base_color = rgb(0.12, 0.17, 0.20); roughness = 0.08; transmission = 0.82; ior = 1.5; }
+ material "brick" { model = pbr; base_color = rgb(0.28, 0.12, 0.085); roughness = 0.88; normal = brick_mortar(scale = 0.24m); }
+ material "lamp_emission" { model = emissive; color = rgb(1.0, 0.58, 0.26); intensity = 8.0; }
+ object "road" { mesh = primitive.plane; size = (18m, 70m); material = "wet_asphalt"; }
+ mesh "building_module" { generator = architecture.urban_facade; floors = 6; width = 12m; depth = 9m; material = "brick"; window_material = "glass"; variation = aged; seed = 310; }
+ scatter "street_buildings" { source = "building_module"; region = street_blocks; density = 0.025_per_m2; align = street_grid; seed = 311; }
+ object "sidewalks" { generator = urban.sidewalks; curb_height = 0.14m; material = "aged_concrete"; }
+ object "puddles" { generator = water.puddle_field; surface = "road"; coverage = 0.28; depth = range(1mm, 18mm); material = "wet_asphalt"; seed = 312; }
+ light "street_lamps" { type = point_array; spacing = 18m; height = 6m; color_temperature = 2300K; intensity = 900lm; shadows = selective; }
+ light "windows" { type = emissive_instances; color = rgb(1.0, 0.48, 0.2); intensity = 2.5; probability = 0.36; seed = 313; }
+ effect "rain" { type = particles; count = 7000; velocity = (0m, -13m, 0.8m); collision = surface_splash; }
+ effect "wet_reflections" { type = planar_reflection; update_rate = 0.5hz; }
+ effect "mist" { type = low_volumetric_fog; density = 0.012; }
+}
