@@ -151,7 +151,7 @@ class LivingForest {
  }
  void resize(UINT nw,UINT nh){if(!nw||!nh||!swap)return;w=nw;h=nh;ctx->OMSetRenderTargets(0,nullptr,nullptr);rtv.Reset();swap->ResizeBuffers(0,w,h,DXGI_FORMAT_UNKNOWN,0);ComPtr<ID3D11Texture2D> back;if(SUCCEEDED(swap->GetBuffer(0,IID_PPV_ARGS(&back))))dev->CreateRenderTargetView(back.Get(),nullptr,&rtv);}
  static LRESULT CALLBACK proc(HWND h,UINT m,WPARAM wp,LPARAM lp){LivingForest* self=(LivingForest*)GetWindowLongPtrW(h,GWLP_USERDATA);if(m==WM_NCCREATE){self=(LivingForest*)((CREATESTRUCTW*)lp)->lpCreateParams;SetWindowLongPtrW(h,GWLP_USERDATA,(LONG_PTR)self);self->wnd=h;}if(!self)return DefWindowProcW(h,m,wp,lp);
-   switch(m){case WM_SIZE:self->resize(LOWORD(lp),HIWORD(lp));return 0;case WM_MOUSEMOVE:self->mx=(float)GET_X_LPARAM(lp)/self->w*2-1;self->my=1-(float)GET_Y_LPARAM(lp)/self->h*2;self->mouseInside=true;return 0;case WM_MOUSELEAVE:self->mouseInside=false;return 0;case WM_KEYDOWN:if(wp==VK_ESCAPE)DestroyWindow(h);if(wp==VK_F1)self->snowEnabled=!self->snowEnabled;return 0;case WM_DESTROY:PostQuitMessage(0);return 0;}return DefWindowProcW(h,m,wp,lp);
+   switch(m){case WM_SIZE:self->resize(LOWORD(lp),HIWORD(lp));return 0;case WM_MOUSEMOVE:{TRACKMOUSEEVENT tme{sizeof(TRACKMOUSEEVENT),TME_LEAVE,h,0};TrackMouseEvent(&tme);self->mx=(float)GET_X_LPARAM(lp)/self->w*2-1;self->my=1-(float)GET_Y_LPARAM(lp)/self->h*2;self->mouseInside=true;return 0;}case WM_MOUSELEAVE:self->mouseInside=false;return 0;case WM_KEYDOWN:if(wp==VK_ESCAPE)DestroyWindow(h);if(wp==VK_F1)self->snowEnabled=!self->snowEnabled;return 0;case WM_DESTROY:PostQuitMessage(0);return 0;}return DefWindowProcW(h,m,wp,lp);
  }
 public:
  int run(HINSTANCE inst){
