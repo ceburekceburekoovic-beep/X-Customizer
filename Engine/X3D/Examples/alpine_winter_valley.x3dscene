@@ -1,0 +1,535 @@
+x3d 0.1;
+
+# X3D ALPINE WINTER VALLEY
+# Scene authoring stress test: layered terrain, biome transitions, dense vegetation,
+# water, rock strata, architecture, volumetrics, weather and deterministic animation.
+
+world "AlpineWinterValley" {
+    render {
+        api = d3d11;
+        quality = ultra;
+        resolution_scale = 1.0;
+        shadows = cascaded;
+        shadow_resolution = 2048;
+        anti_aliasing = taa;
+        ambient_occlusion = high;
+        reflections = screen_space;
+        global_illumination = probe_volume;
+        texture_filter = anisotropic_16x;
+        geometry_detail = cinematic;
+        lod = adaptive;
+        exposure = 0.92;
+        tone_mapping = aces;
+    }
+
+    environment {
+        sky = physically_based_overcast;
+        sky_turbidity = 3.8;
+        sky_ozone = 0.31;
+        sun_disk = false;
+        cloud_layer = volumetric_broken;
+        cloud_altitude = 1450m;
+        cloud_coverage = 0.68;
+        cloud_wind = (2.4m, 0m, 0.7m);
+        environment_map = procedural_sky;
+        fog {
+            enabled = true;
+            mode = height_falloff;
+            color = rgb(0.54, 0.66, 0.76);
+            start = 38m;
+            end = 520m;
+            base_height = 0m;
+            density = 0.006;
+            anisotropy = 0.28;
+        }
+        atmosphere {
+            enabled = true;
+            scattering = multiple;
+            rayleigh = 0.72;
+            mie = 0.24;
+            ground_albedo = rgb(0.68, 0.73, 0.78);
+        }
+    }
+
+    camera "main_camera" {
+        position = (2.8m, 4.6m, -19m);
+        look_at = (0m, 13m, 64m);
+        fov = 62deg;
+        near = 0.08m;
+        far = 900m;
+        aperture = 8.0;
+        focus_distance = 42m;
+        exposure_compensation = -0.15;
+        motion_blur = false;
+    }
+
+    material "snow_fresh" {
+        model = pbr;
+        base_color = rgb(0.86, 0.91, 0.96);
+        roughness = 0.91;
+        metallic = 0.0;
+        subsurface = 0.08;
+        normal_strength = 0.34;
+        micro_displacement = 0.018m;
+        texture_albedo = "textures/snow_fresh_albedo";
+        texture_normal = "textures/snow_micro_normal";
+        texture_roughness = "textures/snow_roughness";
+        triplanar = true;
+    }
+
+    material "snow_compacted" {
+        model = pbr;
+        base_color = rgb(0.68, 0.78, 0.86);
+        roughness = 0.56;
+        metallic = 0.0;
+        subsurface = 0.03;
+        normal_strength = 0.52;
+        texture_albedo = "textures/packed_snow";
+        texture_normal = "textures/packed_snow_normal";
+        triplanar = true;
+    }
+
+    material "ice_blue" {
+        model = pbr;
+        base_color = rgb(0.27, 0.49, 0.61);
+        roughness = 0.12;
+        metallic = 0.08;
+        transmission = 0.72;
+        ior = 1.31;
+        thickness = 0.42m;
+        texture_normal = "textures/river_ice_normal";
+    }
+
+    material "pine_needles" {
+        model = pbr;
+        base_color = rgb(0.025, 0.105, 0.074);
+        roughness = 0.84;
+        metallic = 0.0;
+        subsurface = 0.12;
+        sheen = 0.18;
+        texture_albedo = "textures/spruce_needles";
+        texture_normal = "textures/needle_clusters_normal";
+    }
+
+    material "fir_needles" {
+        model = pbr;
+        base_color = rgb(0.045, 0.145, 0.105);
+        roughness = 0.88;
+        subsurface = 0.16;
+        texture_albedo = "textures/fir_foliage";
+    }
+
+    material "bark_dark" {
+        model = pbr;
+        base_color = rgb(0.105, 0.067, 0.045);
+        roughness = 0.94;
+        normal_strength = 0.82;
+        texture_albedo = "textures/spruce_bark";
+        texture_normal = "textures/spruce_bark_normal";
+        texture_roughness = "textures/bark_roughness";
+        triplanar = true;
+    }
+
+    material "rock_granite" {
+        model = pbr;
+        base_color = rgb(0.23, 0.27, 0.29);
+        roughness = 0.93;
+        normal_strength = 0.9;
+        displacement = 0.12m;
+        texture_albedo = "textures/granite_albedo";
+        texture_normal = "textures/granite_normal";
+        texture_roughness = "textures/granite_roughness";
+        triplanar = true;
+    }
+
+    material "wood_weathered" {
+        model = pbr;
+        base_color = rgb(0.19, 0.12, 0.075);
+        roughness = 0.88;
+        texture_albedo = "textures/weathered_larch";
+        texture_normal = "textures/weathered_larch_normal";
+        texture_roughness = "textures/wood_roughness";
+    }
+
+    material "window_warm" {
+        model = pbr;
+        base_color = rgb(1.0, 0.61, 0.25);
+        roughness = 0.28;
+        emission = rgb(1.0, 0.36, 0.09);
+        emission_strength = 4.2;
+    }
+
+    terrain "valley_floor" {
+        generator = terrain.alpine_glacial_valley;
+        size = (260m, 520m);
+        height = 34m;
+        base_height = -4m;
+        detail = ultra;
+        erosion = hydraulic_and_thermal;
+        erosion_iterations = 180000;
+        ridgedness = 0.28;
+        noise_layers = 9;
+        snow_line = 0.0m;
+        material = "snow_fresh";
+        seed = 120481;
+        collision = true;
+        lod = adaptive;
+    }
+
+    terrain "west_mountain_wall" {
+        generator = terrain.craggy_alpine_ridge;
+        origin = (-108m, 0m, 150m);
+        size = (110m, 340m);
+        height = 142m;
+        detail = ultra;
+        strata = 7;
+        talus_angle = 34deg;
+        snow_accumulation = 0.76;
+        exposed_rock_material = "rock_granite";
+        snow_material = "snow_fresh";
+        seed = 80231;
+        lod = adaptive;
+    }
+
+    terrain "east_mountain_wall" {
+        generator = terrain.craggy_alpine_ridge;
+        origin = (104m, 0m, 185m);
+        size = (120m, 380m);
+        height = 166m;
+        detail = ultra;
+        strata = 8;
+        talus_angle = 31deg;
+        snow_accumulation = 0.81;
+        exposed_rock_material = "rock_granite";
+        snow_material = "snow_fresh";
+        seed = 80232;
+        lod = adaptive;
+    }
+
+    terrain "distant_peaks" {
+        generator = terrain.sawtooth_mountain_chain;
+        origin = (-240m, -8m, 430m);
+        size = (480m, 620m);
+        height = 230m;
+        detail = high;
+        snow_material = "snow_fresh";
+        rock_material = "rock_granite";
+        seed = 99172;
+        lod = impostor;
+    }
+
+    mesh "spruce_old_growth" {
+        generator = nature.conifer;
+        species = picea_abies;
+        material = "pine_needles";
+        bark_material = "bark_dark";
+        height = 18m;
+        crown_width = 8.2m;
+        trunk_taper = 0.84;
+        branch_layers = 21;
+        branch_order = 4;
+        branch_irregularity = 0.31;
+        needle_detail = ultra;
+        needle_clusters = 4800;
+        snow_coverage = 0.74;
+        snow_clump_detail = high;
+        root_flare = 1.35m;
+        dead_branch_probability = 0.07;
+        seed = 661;
+        lod = adaptive;
+    }
+
+    mesh "young_spruce" {
+        generator = nature.conifer;
+        species = picea_abies;
+        material = "pine_needles";
+        bark_material = "bark_dark";
+        height = 7.5m;
+        crown_width = 3.4m;
+        branch_layers = 13;
+        branch_order = 3;
+        needle_detail = high;
+        snow_coverage = 0.66;
+        seed = 662;
+        lod = adaptive;
+    }
+
+    mesh "alpine_fir" {
+        generator = nature.conifer;
+        species = abies_alba;
+        material = "fir_needles";
+        bark_material = "bark_dark";
+        height = 14m;
+        crown_width = 6.8m;
+        branch_layers = 17;
+        branch_order = 4;
+        needle_detail = ultra;
+        snow_coverage = 0.58;
+        seed = 663;
+        lod = adaptive;
+    }
+
+    mesh "birch_skeleton" {
+        generator = nature.broadleaf;
+        species = betula_pendula_winter;
+        material = "wood_weathered";
+        height = 12m;
+        trunk_radius = 0.19m;
+        branch_orders = 5;
+        branch_density = 0.72;
+        leaf_state = bare_winter;
+        twig_detail = high;
+        seed = 664;
+        lod = adaptive;
+    }
+
+    mesh "granite_boulder" {
+        generator = nature.rock;
+        material = "rock_granite";
+        shape = angular_glacial;
+        size = (3.4m, 2.1m, 2.8m);
+        fractal_detail = 6;
+        cracks = true;
+        snow_cap = 0.63;
+        seed = 7001;
+    }
+
+    scatter "old_growth_forest" {
+        source = "spruce_old_growth";
+        area = rectangle((-82m, 0m, -8m), (82m, 0m, 330m));
+        density = 0.44;
+        scale_range = (0.72, 1.34);
+        rotation = random_yaw;
+        slope_limit = 38deg;
+        altitude_range = (2m, 92m);
+        avoid = ["river_channel", "village_clearance", "main_path"];
+        seed = 18001;
+        clustering = natural_groups;
+        lod = adaptive;
+    }
+
+    scatter "young_regrowth" {
+        source = "young_spruce";
+        area = rectangle((-76m, 0m, 5m), (76m, 0m, 245m));
+        density = 0.29;
+        scale_range = (0.65, 1.45);
+        slope_limit = 29deg;
+        avoid = ["river_channel", "main_path", "village_clearance"];
+        seed = 18002;
+        lod = adaptive;
+    }
+
+    scatter "fir_pockets" {
+        source = "alpine_fir";
+        area = rectangle((-58m, 0m, 24m), (58m, 0m, 205m));
+        density = 0.095;
+        scale_range = (0.82, 1.18);
+        slope_limit = 25deg;
+        seed = 18003;
+        lod = adaptive;
+    }
+
+    scatter "winter_birch_grove" {
+        source = "birch_skeleton";
+        area = rectangle((16m, 0m, 42m), (45m, 0m, 118m));
+        density = 0.08;
+        scale_range = (0.84, 1.12);
+        slope_limit = 16deg;
+        seed = 18004;
+        lod = adaptive;
+    }
+
+    scatter "glacial_boulders" {
+        source = "granite_boulder";
+        area = rectangle((-92m, 0m, 10m), (92m, 0m, 290m));
+        density = 0.016;
+        scale_range = (0.35, 2.1);
+        slope_limit = 48deg;
+        partial_burial = true;
+        seed = 18005;
+        lod = adaptive;
+    }
+
+    object "river_channel" {
+        generator = water.alpine_stream;
+        path = spline((-16m, -1.2m, -12m), (-11m, -1.0m, 34m), (3m, -0.8m, 78m), (-7m, -0.9m, 126m), (9m, -1.1m, 184m), (2m, -0.7m, 250m));
+        width = 5.2m;
+        depth = 1.8m;
+        flow_speed = 0.38m;
+        water_material = "ice_blue";
+        banks_material = "snow_compacted";
+        ice_coverage = 0.72;
+        ice_thickness = 0.18m;
+        edge_slush = true;
+        collision = true;
+        seed = 3401;
+    }
+
+    object "main_path" {
+        generator = path.snow_worn_track;
+        path = spline((0m, 0m, -18m), (2m, 0m, 20m), (-3m, 0m, 62m), (-1m, 0m, 108m), (8m, 0m, 164m), (4m, 0m, 228m));
+        width = 3.1m;
+        shoulder_width = 1.4m;
+        depth = 0.08m;
+        material = "snow_compacted";
+        edge_snow = "snow_fresh";
+        track_marks = subtle;
+        seed = 3402;
+    }
+
+    object "mountain_cabin" {
+        generator = architecture.alpine_larch_cabin;
+        position = (23m, 0m, 91m);
+        rotation = (0deg, -18deg, 0deg);
+        scale = (1.0, 1.0, 1.0);
+        dimensions = (9.5m, 6.2m, 7.4m);
+        wall_material = "wood_weathered";
+        roof_material = "snow_fresh";
+        roof_snow_depth = 0.62m;
+        foundation = stone;
+        chimney = true;
+        chimney_smoke = "cabin_smoke";
+        windows_material = "window_warm";
+        interior_visible = true;
+        snow_accumulation = high;
+        collision = true;
+        seed = 3403;
+    }
+
+    object "cabin_smoke" {
+        generator = particles.warm_smoke;
+        position = (25.8m, 7.2m, 92m);
+        count = 420;
+        lifetime = 8s;
+        velocity = (0.2m, 1.1m, 0.1m);
+        turbulence = 0.62;
+        temperature = 0.74;
+        opacity = 0.32;
+        scale_over_life = (0.12, 1.8);
+        seed = 3404;
+    }
+
+    object "fallen_log" {
+        generator = nature.fallen_tree;
+        position = (-14m, 0.4m, 54m);
+        rotation = (4deg, 31deg, 83deg);
+        length = 8.5m;
+        radius = 0.42m;
+        bark_material = "bark_dark";
+        snow_material = "snow_fresh";
+        broken_end_detail = high;
+        exposed_roots = true;
+        seed = 3405;
+    }
+
+    light "winter_sun" {
+        type = directional;
+        direction = (-0.38, 0.82, 0.41);
+        color = rgb(1.0, 0.88, 0.73);
+        intensity = 1.65;
+        angular_diameter = 0.54deg;
+        shadows = cascaded;
+        shadow_distance = 260m;
+    }
+
+    light "sky_ambient" {
+        type = ambient;
+        color = rgb(0.48, 0.64, 0.82);
+        intensity = 0.56;
+    }
+
+    light "cabin_window_glow" {
+        type = point;
+        position = (23m, 3.4m, 91m);
+        color = rgb(1.0, 0.43, 0.16);
+        intensity = 38;
+        radius = 12m;
+        shadows = false;
+    }
+
+    particles "foreground_snow" {
+        generator = particles.snow;
+        count = 18000;
+        size_range = (0.008m, 0.052m);
+        velocity = (0m, -1.25m, 0m);
+        wind = (0.34m, 0m, 0.12m);
+        lifetime = 13s;
+        turbulence = 0.18;
+        depth_fade = true;
+        material = "snow_fresh";
+        seed = 501;
+    }
+
+    particles "distant_snow_haze" {
+        generator = particles.snow_distant;
+        count = 6200;
+        size_range = (0.018m, 0.075m);
+        velocity = (0.04m, -0.48m, 0.02m);
+        wind = (0.18m, 0m, 0.08m);
+        lifetime = 21s;
+        opacity = 0.38;
+        seed = 502;
+    }
+
+    particles "river_mist" {
+        generator = particles.cold_mist;
+        count = 900;
+        area = rectangle((-13m, -0.2m, 12m), (12m, 2.8m, 238m));
+        velocity = (0m, 0.12m, 0m);
+        turbulence = 0.72;
+        opacity = 0.19;
+        size_range = (0.4m, 2.8m);
+        lifetime = 18s;
+        seed = 503;
+    }
+
+    volume "valley_atmosphere" {
+        generator = volume.height_fog;
+        bounds = box((-120m, 0m, -10m), (120m, 80m, 380m));
+        density = 0.012;
+        falloff = 0.07;
+        scattering = 0.64;
+        anisotropy = 0.36;
+        noise_scale = 0.018;
+        animation_speed = 0.012hz;
+        seed = 504;
+    }
+
+    animation "canopy_wind" {
+        target = ["old_growth_forest", "young_regrowth", "fir_pockets"];
+        property = branch_sway;
+        type = layered_noise;
+        amplitude = 0.028m;
+        frequency = 0.42hz;
+        gust_strength = 0.7;
+        gust_interval = 8s;
+        phase_variation = per_instance;
+    }
+
+    animation "falling_snow" {
+        target = ["foreground_snow", "distant_snow_haze"];
+        property = particle_motion;
+        type = wind_field;
+        strength = 0.34m;
+        frequency = 0.16hz;
+    }
+
+    animation "river_surface" {
+        target = "river_channel";
+        property = normal_scroll;
+        type = flow;
+        speed = 0.08m;
+        amplitude = 0.014m;
+    }
+
+    postprocess {
+        bloom = subtle;
+        bloom_threshold = 1.25;
+        color_grading = cold_winter_film;
+        vignette = 0.12;
+        film_grain = 0.018;
+        chromatic_aberration = 0.0;
+        sharpen = 0.12;
+        volumetric_light = true;
+    }
+}
