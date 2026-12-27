@@ -1,0 +1,43 @@
+name: X-Engine Generation 2
+
+on:
+  push:
+    branches: [1.4.0-shell-lab]
+    paths:
+      - "Engine/XEngineNative/**"
+      - "Releases/0.1.0/**"
+      - ".github/workflows/build-xengine-gen2.yml"
+  workflow_dispatch:
+
+jobs:
+  build-gen2:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure native renderer
+        run: cmake -S Engine/XEngineNative -B build/XEngineNative -A x64
+      - name: Build Generation 2 renderer
+        run: cmake --build build/XEngineNative --config Release --target XEngineForestGen2
+      - name: Assemble Generation 2 package
+        shell: pwsh
+        run: |
+          $release = "Releases/0.1.0"
+          New-Item -ItemType Directory -Force -Path $release | Out-Null
+          Copy-Item "build/XEngineNative/Release/XEngineForestGen2.exe" "$release/XEngineForestGen2.exe" -Force
+          @(
+            "X-Engine Forest Generation 2 Alpha 0.1.0"
+            "Scene: high-detail procedural snowy conifer forest"
+            "Geometry: tapered multi-segment trunks, radial branch tubes, dense 3D needle clusters, layered snow caps and detailed roots"
+            "Renderer: native Win32 + Direct3D 11, Shader Model 4.0"
+            "Target: Windows x64"
+            "Built from commit: $env:GITHUB_SHA"
+          ) | Set-Content "$release/BUILD_INFO.txt" -Encoding UTF8
+          Copy-Item "Engine/XEngineNative/README_FOREST_GEN2_RU.md" "$release/README_RU.md" -Force
+          if (-not (Test-Path "$release/XEngineForestGen2.exe")) { throw "Generation 2 executable missing." }
+          if ((Get-Item "$release/XEngineForestGen2.exe").Length -lt 10000) { throw "Generation 2 executable is unexpectedly small." }
+      - name: Upload Generation 2 package
+        uses: actions/upload-artifact@v4
+        with:
+          name: X-Engine-Forest-Gen2-Alpha-0.1.0-win-x64
+          path: Releases/0.1.0/**
+          if-no-files-found: error
