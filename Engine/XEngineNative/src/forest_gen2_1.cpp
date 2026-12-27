@@ -139,6 +139,7 @@ class ForestApp {
  }
 
  void pine(float x,float z,float scale,unsigned seed){
+   const size_t treeVertexStart=vertices.size();
    XMFLOAT4 bark{0.12f,0.055f,0.032f,1}, barkLight{0.22f,0.11f,0.06f,1};
    XMFLOAT4 deep{0.008f,0.052f,0.038f,1},green{0.012f,0.12f,0.078f,1},green2{0.025f,0.19f,0.115f,1},green3{0.055f,0.25f,0.15f,1};
    XMFLOAT4 snow{0.83f,0.91f,0.97f,1},snowShade{0.60f,0.74f,0.85f,1};
@@ -210,15 +211,20 @@ class ForestApp {
      smoothTube(root,tip,0.035f*scale,0.004f*scale,5,green2);
      needleSprig(root,{tip.x-root.x,tip.y-root.y,tip.z-root.z},0.58f*scale,seed+900+k,green3);
    }
+   const float terrainOffset=groundHeight(x,z);
+   for(size_t vi=treeVertexStart;vi<vertices.size();++vi) vertices[vi].p.y+=terrainOffset;
  }
 
  void rock(float x,float z,float s,unsigned seed){
+   const size_t rockVertexStart=vertices.size();
    XMFLOAT4 c{0.34f+0.08f*hashf(seed),0.40f+0.08f*hashf(seed+1),0.48f+0.1f*hashf(seed+2),1};
    // Low-poly faceted boulder.
    for(int i=0;i<8;i++){float a=XM_2PI*i/8,b=XM_2PI*(i+1)/8;
      XMFLOAT3 p{x+cosf(a)*s,0.12f,z+sinf(a)*s},q{x+cosf(b)*s,0.12f,z+sinf(b)*s},top{x+0.12f*s,0.12f+s*0.72f,z-0.08f*s};
      tri(p,top,q,c);
    }
+   const float terrainOffset=groundHeight(x,z);
+   for(size_t vi=rockVertexStart;vi<vertices.size();++vi) vertices[vi].p.y+=terrainOffset;
  }
  void buildScene(){
    vertices.reserve(5200000);
