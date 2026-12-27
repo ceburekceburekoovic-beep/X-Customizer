@@ -215,7 +215,7 @@ float4 PSMain(O i):SV_TARGET{float r=dot(i.uv,i.uv);float a=(1-smoothstep(0.22,1
  }
  static ULONGLONG FileTime(const FILETIME& f){ULARGE_INTEGER u{};u.LowPart=f.dwLowDateTime;u.HighPart=f.dwHighDateTime;return u.QuadPart;}
  void copyStats(){
-   std::wstringstream s;s<<L"X-Engine Forest Alpha 0.0.8 benchmark\r\nScene: Snowy pine forest path\r\nGPU: Direct3D 11 hardware adapter\r\n"<<std::fixed<<std::setprecision(2)<<L"FPS: "<<fps_<<L"\r\nFrame time avg: "<<avg<<L" ms\r\nGPU time: "<<gpuMs<<L" ms\r\nScene vertices: "<<vertexCount<<L"\r\nSnow particles: "<<(snowOn?SnowCount:0)<<L"\r\nSnow: "<<(snowOn?L"ON":L"OFF")<<L"\r\n";
+   std::wstringstream s;s<<L"X-Engine Forest Alpha 0.0.8 benchmark\r\nScene: Snowy pine forest path\r\nGPU: Direct3D 11 hardware adapter\r\n"<<std::fixed<<std::setprecision(2)<<L"FPS: "<<fps<<L"\r\nFrame time avg: "<<avg<<L" ms\r\nGPU time: "<<gpuMs<<L" ms\r\nScene vertices: "<<vertexCount<<L"\r\nSnow particles: "<<(snowOn?SnowCount:0)<<L"\r\nSnow: "<<(snowOn?L"ON":L"OFF")<<L"\r\n";
    std::wstring v=s.str();if(OpenClipboard(hwnd)){EmptyClipboard();HGLOBAL m=GlobalAlloc(GMEM_MOVEABLE,(v.size()+1)*sizeof(wchar_t));if(m){void*p=GlobalLock(m);if(p){memcpy(p,v.c_str(),(v.size()+1)*sizeof(wchar_t));GlobalUnlock(m);if(!SetClipboardData(CF_UNICODETEXT,m))GlobalFree(m);}else GlobalFree(m);}CloseClipboard();}
  }
  void render(){
