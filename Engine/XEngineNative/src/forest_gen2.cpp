@@ -24,7 +24,7 @@ using namespace DirectX;
 constexpr UINT SnowCount=18000;
 struct Vertex { XMFLOAT3 p,n; XMFLOAT4 c; };
 struct Snow { XMFLOAT4 pSize, phase; };
-struct Frame { XMFLOAT4X4 vp; XMFLOAT4X4 view; float time; float pad[3]; };
+struct Frame { XMFLOAT4X4 vp; XMFLOAT4X4 view; XMFLOAT4 cameraPos; float time; float pad[3]; };
 static float hashf(unsigned x){ x^=x>>16; x*=0x7feb352d; x^=x>>15; x*=0x846ca68b; x^=x>>16; return (x&0xffffff)/16777215.0f; }
 
 class ForestApp {
@@ -123,77 +123,71 @@ class ForestApp {
      }
    }
  }
+
  void pine(float x,float z,float scale,unsigned seed){
-   XMFLOAT4 bark{0.16f,0.075f,0.045f,1}, barkLight{0.25f,0.13f,0.075f,1};
-   XMFLOAT4 deep{0.012f,0.075f,0.058f,1},green{0.018f,0.17f,0.115f,1},green2{0.035f,0.25f,0.17f,1},green3{0.07f,0.31f,0.21f,1};
-   XMFLOAT4 snow{0.79f,0.89f,0.96f,1},snowShade{0.53f,0.69f,0.81f,1};
-   const float h=(8.5f+hashf(seed+81)*2.1f)*scale;
-   const float trunkR=0.25f*scale;
-   cylinder(x,z,0,h*0.94f,trunkR,trunkR*0.20f,20,bark);
-   // Raised roots and irregular bark ridges give the trunk a non-cylindrical silhouette.
-   for(int k=0;k<7;k++){
-     float a=XM_2PI*k/7.0f;
-     XMFLOAT3 root{x+cosf(a)*0.82f*scale,0.10f*scale,z+sinf(a)*0.82f*scale};
-     XMFLOAT3 base{x+cosf(a)*0.17f*scale,0.75f*scale,z+sinf(a)*0.17f*scale};
-     tubeBetween(root,base,0.13f*scale,0.065f*scale,7,barkLight);
+   XMFLOAT4 bark{0.12f,0.055f,0.032f,1}, barkLight{0.22f,0.11f,0.06f,1};
+   XMFLOAT4 deep{0.008f,0.052f,0.038f,1},green{0.012f,0.12f,0.078f,1},green2{0.025f,0.19f,0.115f,1},green3{0.055f,0.25f,0.15f,1};
+   XMFLOAT4 snow{0.83f,0.91f,0.97f,1},snowShade{0.60f,0.74f,0.85f,1};
+   const float h=(9.0f+hashf(seed+81)*2.5f)*scale;
+   const float trunkR=0.30f*scale;
+   smoothTube({x,0,z},{x+0.04f*scale,h*0.96f,z-0.03f*scale},trunkR,trunkR*0.12f,18,bark);
+   for(int k=0;k<8;k++){
+     float a=XM_2PI*k/8.0f;
+     smoothTube({x+cosf(a)*0.82f*scale,0.08f*scale,z+sinf(a)*0.82f*scale},
+                {x+cosf(a)*0.14f*scale,0.86f*scale,z+sinf(a)*0.14f*scale},
+                0.14f*scale,0.055f*scale,7,barkLight);
    }
-   for(int k=0;k<12;k++){
-     float a=XM_2PI*k/12.0f;
-     float rr=trunkR*0.92f;
-     tubeBetween({x+cosf(a)*rr,0.25f*scale,z+sinf(a)*rr},
-                 {x+cosf(a)*rr*0.42f,h*0.82f,z+sinf(a)*rr*0.42f},
-                 0.026f*scale,0.009f*scale,5,barkLight);
-   }
-   // Dense radial boughs. Each tier has individually tapered branches and
-   // overlapping needle masses, rather than a single flat polygon cone.
-   const int tiers=scale<0.65f?5:8;
+   const int tiers=scale<0.62f?5:10;
    for(int tier=0;tier<tiers;tier++){
      float t=float(tier)/(tiers-1);
-     float y=h*(0.19f+t*0.70f);
-     float reach=(2.65f*(1.0f-t*0.79f))*scale;
-     int branches=scale<0.65f?(6+(tier%2)*2):(10+(tier%2)*2);
+     float y=h*(0.17f+t*0.73f);
+     float reach=(3.05f*(1.0f-t*0.83f))*scale;
+     int branches=scale<0.62f?8:(14+(tier%2)*4);
      for(int j=0;j<branches;j++){
-       float a=XM_2PI*(j+0.5f*(tier%2))/branches+0.12f*hashf(seed+tier*101+j*17);
-       float jitter=0.82f+0.32f*hashf(seed*7+tier*53+j*29);
+       float angle=XM_2PI*(j+0.5f*(tier%2))/branches+0.18f*hashf(seed+tier*101+j*17);
+       float jitter=0.80f+0.38f*hashf(seed*7+tier*53+j*29);
        float len=reach*jitter;
-       float droop=(0.22f+0.34f*t)*scale;
-       XMFLOAT3 root{x+cosf(a)*trunkR*0.5f,y,z+sinf(a)*trunkR*0.5f};
-       XMFLOAT3 tip{x+cosf(a)*len,y-droop,z+sinf(a)*len};
-       XMFLOAT3 mid{x+cosf(a)*len*0.56f,y-droop*0.30f,z+sinf(a)*len*0.56f};
-       XMFLOAT4 foliage=(j%4==0)?green3:((j%3==0)?green2:((tier%2)?green:deep));
-       tubeBetween(root,mid,0.105f*scale*(1-t*0.55f),0.052f*scale,7,foliage);
-       tubeBetween(mid,tip,0.052f*scale,0.012f*scale,6,foliage);
-       // Needle clusters are faceted, overlapping 3D masses with separate snow caps.
-       for(int q=0;q<1;q++){
-         float u=0.62f;
-         XMFLOAT3 center{x+cosf(a)*len*u,y-droop*u*0.62f+0.07f*scale,z+sinf(a)*len*u};
-         float radius=(0.48f-0.18f*t)*scale*(0.86f+0.28f*hashf(seed+j*31+q*13+tier*71));
-         ellipsoid(center,{radius*0.76f,radius*0.42f,radius*0.76f},8,4,foliage);
-         XMFLOAT3 cap=center;cap.y+=radius*0.30f;
-         ellipsoid(cap,{radius*0.67f,radius*0.17f,radius*0.67f},8,3,(q==0)?snow:snowShade);
-         // Individual fine needle sprays extend beyond the foliage mass.
-         for(int n=0;n<6;n++){
-           float na=a+XM_2PI*n/6.0f+0.18f*hashf(seed+n*19+j*7);
-           float lift=(n%3==0?0.28f:(n%3==1?-0.08f:0.12f))*radius;
-           XMFLOAT3 needleTip{center.x+cosf(na)*radius*1.12f,center.y+lift,center.z+sinf(na)*radius*1.12f};
-           tubeBetween(center,needleTip,0.026f*scale,0.0015f*scale,4,green3);
-         }
+       float droop=(0.20f+0.40f*t)*scale;
+       XMFLOAT3 root{x+cosf(angle)*trunkR*0.45f,y,z+sinf(angle)*trunkR*0.45f};
+       XMFLOAT3 tip{x+cosf(angle)*len,y-droop,z+sinf(angle)*len};
+       XMFLOAT3 mid{x+cosf(angle)*len*0.55f,y-droop*0.32f,z+sinf(angle)*len*0.55f};
+       XMFLOAT4 foliage=(j%5==0)?green3:((j%3==0)?green2:((tier%2)?green:deep));
+       smoothTube(root,mid,0.12f*scale*(1-t*0.55f),0.065f*scale,8,foliage);
+       smoothTube(mid,tip,0.065f*scale,0.009f*scale,7,foliage);
+       XMFLOAT3 axis{tip.x-root.x,tip.y-root.y,tip.z-root.z};
+       for(int q=0;q<3;q++){
+         float u=0.32f+q*0.25f;
+         XMFLOAT3 origin{root.x+axis.x*u,root.y+axis.y*u,root.z+axis.z*u};
+         XMFLOAT3 shoot{cosf(angle+XM_PIDIV2)*(0.30f+0.06f*q)*scale+axis.x*0.22f,
+                        0.10f*scale+axis.y*0.16f,
+                        sinf(angle+XM_PIDIV2)*(0.30f+0.06f*q)*scale+axis.z*0.22f};
+         XMFLOAT3 shootTip{origin.x+shoot.x,origin.y+shoot.y,origin.z+shoot.z};
+         smoothTube(origin,shootTip,0.040f*scale,0.008f*scale,5,green2);
+         needleSprig(origin,shoot,0.82f*scale,seed+tier*311+j*17+q*7,foliage);
+         XMFLOAT3 side{-sinf(angle)*0.055f*scale,0,cosf(angle)*0.055f*scale};
+         XMFLOAT3 sa{origin.x+side.x,origin.y+0.055f*scale,origin.z+side.z};
+         XMFLOAT3 sb{origin.x-side.x,origin.y+0.055f*scale,origin.z-side.z};
+         XMFLOAT3 sc{shootTip.x-side.x*0.35f,shootTip.y+0.04f*scale,shootTip.z-side.z*0.35f};
+         XMFLOAT3 sd{shootTip.x+side.x*0.35f,shootTip.y+0.04f*scale,shootTip.z+side.z*0.35f};
+         quad(sa,sb,sc,sd,(q==1)?snow:snowShade);
        }
-       // Fine outer twigs break the repeated tier silhouette.
        for(int twig=0;twig<2;twig++){
-         float u=0.58f+twig*0.22f;
-         XMFLOAT3 ta{x+cosf(a)*len*u,y-droop*u*0.55f,z+sinf(a)*len*u};
-         float side=(twig?1.0f:-1.0f)*0.18f*scale;
-         XMFLOAT3 tb{ta.x-cosf(a)*0.22f*scale+cosf(a+XM_PIDIV2)*side,ta.y-0.12f*scale,ta.z-sinf(a)*0.22f*scale+sinf(a+XM_PIDIV2)*side};
-         tubeBetween(ta,tb,0.035f*scale,0.008f*scale,5,green2);
+         float u=0.62f+twig*0.22f;
+         XMFLOAT3 ta{root.x+axis.x*u,root.y+axis.y*u,root.z+axis.z*u};
+         XMFLOAT3 tb{ta.x+cosf(angle+XM_PIDIV2)*(twig?0.34f:-0.28f)*scale,
+                     ta.y-0.10f*scale,
+                     ta.z+sinf(angle+XM_PIDIV2)*(twig?0.34f:-0.28f)*scale};
+         smoothTube(ta,tb,0.035f*scale,0.006f*scale,5,green2);
+         XMFLOAT3 twigAxis{tb.x-ta.x,tb.y-ta.y,tb.z-ta.z};
+         needleSprig(ta,twigAxis,0.58f*scale,seed+j*43+twig*19+tier*67,green3);
        }
      }
    }
-   // A narrow pointed crown and fresh snow at the top.
-   for(int i=0;i<3;i++){
-     float yy=h*(0.82f+i*0.055f),rr=(0.34f-i*0.09f)*scale;
-     ellipsoid({x,yy,z},{rr,0.55f*scale,rr},10,5,(i==0)?green2:green3);
-     ellipsoid({x,yy+0.20f*scale,z},{rr*0.78f,0.12f*scale,rr*0.78f},10,3,snow);
+   smoothTube({x,h*0.76f,z},{x+0.015f*scale,h*1.08f,z-0.012f*scale},0.09f*scale,0.003f*scale,8,green3);
+   for(int i=0;i<5;i++){
+     float yy=h*(0.79f+i*0.045f),rr=(0.42f-i*0.075f)*scale;
+     ellipsoid({x,yy,z},{rr,0.30f*scale,rr},12,5,(i%2)?green2:green3);
+     ellipsoid({x,yy+0.12f*scale,z},{rr*0.74f,0.065f*scale,rr*0.74f},12,3,snow);
    }
  }
 
@@ -206,7 +200,7 @@ class ForestApp {
    }
  }
  void buildScene(){
-   vertices.reserve(4600000);
+   vertices.reserve(3600000);
    XMFLOAT4 snowGround{0.56f,0.68f,0.77f,1}, road{0.22f,0.34f,0.43f,1}, track{0.36f,0.48f,0.55f,1};
    quad({-42,-0.25f,-18},{-42,-0.25f,250},{42,-0.25f,250},{42,-0.25f,-18},snowGround);
    // A gently bending path made from many joined snow panels.
@@ -268,7 +262,7 @@ class ForestApp {
 cbuffer Frame:register(b0){row_major float4x4 vp;row_major float4x4 view;float time;float3 pad;};
 struct V{float3 p:POSITION;float3 n:NORMAL;float4 c:COLOR;};
 struct O{float4 p:SV_POSITION;float3 w:TEXCOORD0;float3 n:NORMAL;float4 c:COLOR;float fog:TEXCOORD1;};
-O VSMain(V v){O o;float3 p=v.p;float sway=sin(time*0.55+p.z*0.11+p.x*0.17)*0.035*saturate(p.y*0.16);p.x+=sway;o.w=p;o.n=normalize(v.n);o.c=v.c;o.p=mul(vp,float4(p,1));o.fog=saturate((p.z-48.0)/210.0);return o;}
+O VSMain(V v){O o;float3 p=v.p;float sway=sin(time*0.55+p.z*0.11+p.x*0.17)*0.035*saturate(p.y*0.16);p.x+=sway;o.w=p;o.n=normalize(v.n);o.c=v.c;o.p=mul(vp,float4(p,1));o.fog=saturate((length(p-cameraPos.xyz)-48.0)/175.0);return o;}
 float4 PSMain(O i):SV_TARGET{
  float3 N=normalize(i.n),V=normalize(float3(0,7,-13)-i.w);
  float3 L0=normalize(float3(-0.45,0.82,-0.34));
@@ -338,7 +332,7 @@ float4 PSMain(O i):SV_TARGET{float r=dot(i.uv,i.uv);float a=(1-smoothstep(0.22,1
    float camX=sinf(elapsed*0.12f)*0.65f;
    XMMATRIX viewM=XMMatrixLookAtLH(XMVectorSet(camX,4.7f,-12.5f,1),XMVectorSet(0,3.4f,38,1),XMVectorSet(0,1,0,0));
    XMMATRIX proj=XMMatrixPerspectiveFovLH(XMConvertToRadians(66),float(width)/float(height),0.1f,360);
-   Frame f{};XMStoreFloat4x4(&f.vp,XMMatrixTranspose(viewM*proj));XMStoreFloat4x4(&f.view,XMMatrixTranspose(viewM));f.time=elapsed;ctx->UpdateSubresource(cb.Get(),0,nullptr,&f,0,0);
+   Frame f{};XMStoreFloat4x4(&f.vp,XMMatrixTranspose(viewM*proj));XMStoreFloat4x4(&f.view,XMMatrixTranspose(viewM));f.cameraPos=XMFLOAT4(camX,4.7f,-12.5f,1);f.time=elapsed;ctx->UpdateSubresource(cb.Get(),0,nullptr,&f,0,0);
    const float clear[4]={0.055f,0.105f,0.17f,1};ctx->ClearRenderTargetView(rtv.Get(),clear);ctx->ClearDepthStencilView(dsv.Get(),D3D11_CLEAR_DEPTH,1,0);
    ID3D11RenderTargetView* target=rtv.Get();ctx->OMSetRenderTargets(1,&target,dsv.Get());D3D11_VIEWPORT vp{0,0,float(width),float(height),0,1};ctx->RSSetViewports(1,&vp);ctx->RSSetState(raster.Get());
    ctx->Begin(qDisjoint.Get());ctx->End(qStart.Get());
