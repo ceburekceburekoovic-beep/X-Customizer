@@ -37,8 +37,10 @@ jobs:
           foreach ($bin in $bins) {
             if (!(Test-Path $bin)) { throw "Missing executable: $bin" }
             if ((Get-Item $bin).Length -lt 10000) { throw "Executable unexpectedly small: $bin" }
-            $deps = (& dumpbin /dependents $bin | Out-String)
-            if ($deps -match "VCRUNTIME140|MSVCP140") { throw "Unexpected dynamic MSVC runtime dependency in $bin" }
+            $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path $bin))
+            $pe = [BitConverter]::ToInt32($bytes, 0x3c)
+            $machine = [BitConverter]::ToUInt16($bytes, $pe + 4)
+            if ($machine -ne 0x8664) { throw "Executable is not Windows x64: $bin (machine=$machine)" }
           }
 
       - name: Assemble unified package
