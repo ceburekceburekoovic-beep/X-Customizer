@@ -259,7 +259,7 @@ class ForestApp {
    buildScene(); vertexCount=(UINT)vertices.size();
    if(!makeBuffer(vb.GetAddressOf(),vertices.data(),vertexCount*sizeof(Vertex),D3D11_BIND_VERTEX_BUFFER))return fail(L"Scene vertex buffer failed.");
    static const char* shader=R"SH(
-cbuffer Frame:register(b0){row_major float4x4 vp;row_major float4x4 view;float time;float3 pad;};
+cbuffer Frame:register(b0){row_major float4x4 vp;row_major float4x4 view;float4 cameraPos;float time;float3 pad;};
 struct V{float3 p:POSITION;float3 n:NORMAL;float4 c:COLOR;};
 struct O{float4 p:SV_POSITION;float3 w:TEXCOORD0;float3 n:NORMAL;float4 c:COLOR;float fog:TEXCOORD1;};
 O VSMain(V v){O o;float3 p=v.p;float sway=sin(time*0.55+p.z*0.11+p.x*0.17)*0.035*saturate(p.y*0.16);p.x+=sway;o.w=p;o.n=normalize(v.n);o.c=v.c;o.p=mul(vp,float4(p,1));o.fog=saturate((length(p-cameraPos.xyz)-48.0)/175.0);return o;}
@@ -301,7 +301,7 @@ float4 PSMain(O i):SV_TARGET{
    struct SV{XMFLOAT2 corner;}; const SV quad[6]={{{-1,-1}},{{-1,1}},{{1,-1}},{{1,-1}},{{-1,1}},{{1,1}}};
    if(!makeBuffer(snowVB.GetAddressOf(),quad,sizeof(quad),D3D11_BIND_VERTEX_BUFFER))return fail(L"Snow quad buffer failed.");
    static const char* snowShader=R"SN(
-cbuffer Frame:register(b0){row_major float4x4 vp;row_major float4x4 view;float time;float3 pad;};
+cbuffer Frame:register(b0){row_major float4x4 vp;row_major float4x4 view;float4 cameraPos;float time;float3 pad;};
 struct V{float2 corner:CORNER;float4 ps:INSTANCEPOS;float4 phase:PHASE;};
 struct O{float4 p:SV_POSITION;float2 uv:TEXCOORD0;float alpha:TEXCOORD1;};
 O VSMain(V v){O o;float fall=frac(time*0.105+v.phase.x);float3 c=v.ps.xyz;c.y=29.0-fall*34.0;c.x+=sin(time*0.42+v.phase.w*7)*1.1+v.phase.y*0.7;c.z+=cos(time*0.19+v.phase.w*5)*0.7;float2 off=v.corner*v.ps.w;o.p=mul(vp,float4(c+float3(off,0),1));o.uv=v.corner;o.alpha=0.36+v.phase.z*0.48;return o;}
@@ -342,13 +342,13 @@ float4 PSMain(O i):SV_TARGET{float r=dot(i.uv,i.uv);float a=(1-smoothstep(0.22,1
    ID3D11RenderTargetView* target=rtv.Get();ctx->OMSetRenderTargets(1,&target,dsv.Get());D3D11_VIEWPORT vp{0,0,float(width),float(height),0,1};ctx->RSSetViewports(1,&vp);ctx->RSSetState(raster.Get());
    ctx->Begin(qDisjoint.Get());ctx->End(qStart.Get());
    UINT stride=sizeof(Vertex),offset=0;ID3D11Buffer* b=vb.Get();ctx->IASetVertexBuffers(0,1,&b,&stride,&offset);ctx->IASetInputLayout(layout.Get());ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);ctx->VSSetShader(vs.Get(),nullptr,0);ctx->PSSetShader(ps.Get(),nullptr,0);ID3D11Buffer* c=cb.Get();ctx->VSSetConstantBuffers(0,1,&c);ctx->PSSetConstantBuffers(0,1,&c);ctx->Draw(vertexCount,0);
-   if(snowOn){ID3D11Buffer* sb[]={snowVB.Get(),snowIB.Get()};UINT ss[]={sizeof(XMFLOAT2),sizeof(Snow)};UINT so[]={0,0};ctx->IASetVertexBuffers(0,2,sb,ss,so);ctx->IASetInputLayout(snowLayout.Get());ctx->VSSetShader(snowVS.Get(),nullptr,0);ctx->PSSetShader(snowPS.Get(),nullptr,0);ctx->OMSetBlendState(blend.Get(),nullptr,0xffffffff);ctx->OMSetDepthStencilState(snowDepth.Get(),0);ctx->DrawInstanced(6,SnowCount,0,0);ctx->OMSetBlendState(nullptr,nullptr,0xffffffff);}
+   if(snowOn&&activeSnowCount>0){ID3D11Buffer* sb[]={snowVB.Get(),snowIB.Get()};UINT ss[]={sizeof(XMFLOAT2),sizeof(Snow)};UINT so[]={0,0};ctx->IASetVertexBuffers(0,2,sb,ss,so);ctx->IASetInputLayout(snowLayout.Get());ctx->VSSetShader(snowVS.Get(),nullptr,0);ctx->PSSetShader(snowPS.Get(),nullptr,0);ctx->OMSetBlendState(blend.Get(),nullptr,0xffffffff);ctx->OMSetDepthStencilState(snowDepth.Get(),0);ctx->DrawInstanced(6,activeSnowCount,0,0);ctx->OMSetBlendState(nullptr,nullptr,0xffffffff);}
    ctx->End(qEnd.Get());swap->Present(0,0);
    UINT64 a=0,btime=0;D3D11_QUERY_DATA_TIMESTAMP_DISJOINT dis{};if(ctx->GetData(qDisjoint.Get(),&dis,sizeof(dis),0)==S_OK&&!dis.Disjoint&&dis.Frequency&&ctx->GetData(qStart.Get(),&a,sizeof(a),0)==S_OK&&ctx->GetData(qEnd.Get(),&btime,sizeof(btime),0)==S_OK&&btime>=a)gpuMs=double(btime-a)*1000.0/dis.Frequency;
    frames++;double e=std::chrono::duration<double>(now-sample).count();if(e>=1){fps=frames/e;avg=1000.0/fps;frames=0;sample=now;std::vector<double> sorted(times.begin(),times.begin()+tc);if(!sorted.empty()){std::sort(sorted.begin(),sorted.end());p95=sorted[(size_t)ceil(sorted.size()*0.95)-1];}
      FILETIME x{},y{},z{},w{};if(GetProcessTimes(GetCurrentProcess(),&x,&y,&z,&w)){ULONGLONG t=FileTime(z)+FileTime(w);DWORD n=GetActiveProcessorCount(ALL_PROCESSOR_GROUPS);if(prevCpu&&n)cpu=(double(t-prevCpu)/1e7)/(e*n)*100;prevCpu=t;}
      PROCESS_MEMORY_COUNTERS_EX m{};m.cb=sizeof(m);if(GetProcessMemoryInfo(GetCurrentProcess(),(PROCESS_MEMORY_COUNTERS*)&m,sizeof(m)))ram=double(m.WorkingSetSize)/(1024*1024);
-     std::wstringstream title;title<<L"X-Engine Forest Gen 2 0.1.0 | "<<std::fixed<<std::setprecision(1)<<fps<<L" FPS | "<<vertexCount/3<<L" triangles | "<<(snowOn?SnowCount:0)<<L" snowflakes | F1 snow F2 copy";SetWindowTextW(hwnd,title.str().c_str());
+     std::wstringstream title;title<<L"X-Engine Forest Gen 2 0.1.0 | "<<std::fixed<<std::setprecision(1)<<fps<<L" FPS | "<<vertexCount/3<<L" triangles | "<<(snowOn?activeSnowCount:0)<<L" snowflakes | F1 snow F2 copy F3 15s suite";SetWindowTextW(hwnd,title.str().c_str());
    }
  }
 public:
