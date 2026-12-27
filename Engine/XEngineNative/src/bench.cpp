@@ -115,7 +115,7 @@ public:
         BeginGpuTimer();
 
         const float clear[4] = { 0.012f, 0.020f, 0.045f, 1.0f };
-        context_->ClearRenderTargetView(rtv_.Get(), clear);
+        context_->ClearRenderTargetView(sceneRtv_.Get(), clear);
         context_->ClearDepthStencilView(dsv_.Get(), D3D11_CLEAR_DEPTH, 1.0f, 0);
         ID3D11RenderTargetView* target = sceneRtv_.Get();
         context_->OMSetRenderTargets(1, &target, dsv_.Get());
@@ -506,7 +506,7 @@ int WINAPI wWinMain(HINSTANCE inst,HINSTANCE,PWSTR,int show) {
     const wchar_t* cls=L"XEngineBench05";
     WNDCLASSEXW wc{sizeof(wc)}; wc.lpfnWndProc=WndProc; wc.hInstance=inst; wc.hCursor=LoadCursorW(nullptr,IDC_ARROW); wc.lpszClassName=cls;
     if(!RegisterClassExW(&wc)) return 1;
-    HWND h=CreateWindowExW(0,cls,L"X-Engine Alpha 0.0.2",WS_OVERLAPPEDWINDOW,CW_USEDEFAULT,CW_USEDEFAULT,1280,800,nullptr,nullptr,inst,nullptr);
+    HWND h=CreateWindowExW(0,cls,L"X-Engine Alpha 0.0.5",WS_OVERLAPPEDWINDOW,CW_USEDEFAULT,CW_USEDEFAULT,1280,800,nullptr,nullptr,inst,nullptr);
     if(!h)return 2;
     if(!renderer.Initialize(h))return 3;
     ShowWindow(h,show); UpdateWindow(h);
