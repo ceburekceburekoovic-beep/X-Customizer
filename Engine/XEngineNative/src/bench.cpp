@@ -83,7 +83,9 @@ public:
         if (!swap_ || !w || !h) return;
         width_ = w; height_ = h;
         context_->OMSetRenderTargets(0, nullptr, nullptr);
-        rtv_.Reset(); dsv_.Reset(); depth_.Reset();
+        rtv_.Reset(); sceneRtv_.Reset(); sceneSrv_.Reset(); sceneTexture_.Reset();
+        bloomRtvA_.Reset(); bloomSrvA_.Reset(); bloomTexA_.Reset(); bloomRtvB_.Reset(); bloomSrvB_.Reset(); bloomTexB_.Reset();
+        dsv_.Reset(); depth_.Reset();
         HRESULT hr = swap_->ResizeBuffers(0, width_, height_, DXGI_FORMAT_UNKNOWN, 0);
         if (FAILED(hr)) { healthy_ = false; Error(L"ResizeBuffers завершился ошибкой.", hr); return; }
         if (!CreateTargets()) healthy_ = false;
@@ -115,7 +117,7 @@ public:
         const float clear[4] = { 0.012f, 0.020f, 0.045f, 1.0f };
         context_->ClearRenderTargetView(rtv_.Get(), clear);
         context_->ClearDepthStencilView(dsv_.Get(), D3D11_CLEAR_DEPTH, 1.0f, 0);
-        ID3D11RenderTargetView* target = rtv_.Get();
+        ID3D11RenderTargetView* target = sceneRtv_.Get();
         context_->OMSetRenderTargets(1, &target, dsv_.Get());
         D3D11_VIEWPORT vpPort{ 0, 0, static_cast<float>(width_), static_cast<float>(height_), 0, 1 };
         context_->RSSetViewports(1, &vpPort);
@@ -134,6 +136,7 @@ public:
         context_->VSSetConstantBuffers(0, 1, &cb);
         context_->PSSetConstantBuffers(0, 1, &cb);
         context_->DrawInstanced(vertexCount_, kInstanceCount, 0, 0);
+        RunBloom();
         EndGpuTimer();
 
         // VSync deliberately disabled: this is an uncapped performance experiment.
@@ -478,7 +481,8 @@ float4 Composite(O i):SV_TARGET { float3 base=A.Sample(S,i.uv).rgb; float3 glow=
     D3D_FEATURE_LEVEL featureLevel_{};
     ComPtr<ID3D11Device> device_; ComPtr<ID3D11DeviceContext> context_; ComPtr<IDXGISwapChain> swap_;
     ComPtr<IDXGIAdapter3> adapter3_;
-    ComPtr<ID3D11RenderTargetView> rtv_; ComPtr<ID3D11Texture2D> depth_; ComPtr<ID3D11DepthStencilView> dsv_;
+    ComPtr<ID3D11RenderTargetView> rtv_,sceneRtv_,bloomRtvA_,bloomRtvB_; ComPtr<ID3D11Texture2D> depth_,sceneTexture_,bloomTexA_,bloomTexB_; ComPtr<ID3D11ShaderResourceView> sceneSrv_,bloomSrvA_,bloomSrvB_; ComPtr<ID3D11DepthStencilView> dsv_;
+    ComPtr<ID3D11VertexShader> bloomVs_; ComPtr<ID3D11PixelShader> bloomExtract_,bloomBlurX_,bloomBlurY_,bloomComposite_; ComPtr<ID3D11SamplerState> bloomSampler_;
     ComPtr<ID3D11Buffer> vertexBuffer_,instanceBuffer_,frameBuffer_;
     ComPtr<ID3D11VertexShader> vs_; ComPtr<ID3D11PixelShader> ps_; ComPtr<ID3D11InputLayout> inputLayout_;
     ComPtr<ID3D11DepthStencilState> depthState_; ComPtr<ID3D11RasterizerState> raster_;
