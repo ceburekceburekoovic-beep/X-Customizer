@@ -46,9 +46,9 @@ class PhotoForest {
         if (!GetTempPathW(MAX_PATH,temp)) return false;
         std::wstring file=std::wstring(temp)+L"XEngine_WinterForest.jpg";
         const wchar_t* url=L"https://images.unsplash.com/photo-1771429674439-9c2fb7f88d3b?auto=format&w=2560&q=88";
-        if (URLDownloadToFileW(nullptr,url,file.c_str(),0,nullptr)!=S_OK) {
-            if (GetFileAttributesW(file.c_str())==INVALID_FILE_ATTRIBUTES) return false;
-        }
+        WIN32_FILE_ATTRIBUTE_DATA cached{};
+        bool haveCache=GetFileAttributesExW(file.c_str(),GetFileExInfoStandard,&cached) && (cached.nFileSizeHigh>0 || cached.nFileSizeLow>20000);
+        if (!haveCache && URLDownloadToFileW(nullptr,url,file.c_str(),0,nullptr)!=S_OK) return false;
         ComPtr<IWICImagingFactory> factory;
         HRESULT hr=CoCreateInstance(CLSID_WICImagingFactory,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(&factory));
         if (FAILED(hr)) return false;
