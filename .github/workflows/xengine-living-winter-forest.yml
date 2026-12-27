@@ -5,6 +5,8 @@ on:
     paths:
       - 'Engine/XEngineNative/**'
       - '.github/workflows/xengine-living-winter-forest.yml'
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
   workflow_dispatch:
 jobs:
   build-package:
