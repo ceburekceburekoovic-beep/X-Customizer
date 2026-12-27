@@ -1,4 +1,4 @@
-name: X-Engine Living Winter Forest Alpha 0.1
+name: X-Engine Photo Winter Forest Alpha 0.2
 on:
   push:
     branches: [xengine-living-winter-forest-alpha-0.1]
@@ -29,14 +29,14 @@ jobs:
       - name: Package
         shell: pwsh
         run: |
-          $pkg = "dist/X-Engine-Living-Winter-Forest-Alpha-0.1"
+          $pkg = "dist/X-Engine-Photo-Winter-Forest-Alpha-0.2"
           New-Item -ItemType Directory -Force -Path $pkg | Out-Null
           Copy-Item "build/living-forest/Release/XEngineLivingWinterForest.exe" "$pkg/X-Engine-Living-Winter-Forest.exe"
           Copy-Item "Engine/X3D/Package/START_LIVING_WINTER_FOREST.bat" "$pkg/START.bat"
           Copy-Item "Engine/X3D/Package/LIVING_WINTER_FOREST_README_RU.md" "$pkg/README_RU.md"
-          @("X-Engine Living Winter Forest Alpha 0.1","Windows x64","Direct3D 11","Build: $env:GITHUB_SHA","Prototype: layered 2.5D scene, cursor-driven branch response, snow shedding and falling flakes.") | Set-Content "$pkg/BUILD_INFO.txt" -Encoding UTF8
-          Compress-Archive -Path "$pkg/*" -DestinationPath "dist/X-Engine-Living-Winter-Forest-Alpha-0.1-win-x64.zip" -Force
-          if ((Get-Item "dist/X-Engine-Living-Winter-Forest-Alpha-0.1-win-x64.zip").Length -lt 20000) { throw "ZIP too small" }
+          @("X-Engine Photo Winter Forest Alpha 0.2","Windows x64","Direct3D 11","Build: $env:GITHUB_SHA","Photo-based forest with local branch sway, cursor response, and procedural snowfall.") | Set-Content "$pkg/BUILD_INFO.txt" -Encoding UTF8
+          Compress-Archive -Path "$pkg/*" -DestinationPath "dist/X-Engine-Photo-Winter-Forest-Alpha-0.2-win-x64.zip" -Force
+          if ((Get-Item "dist/X-Engine-Photo-Winter-Forest-Alpha-0.2-win-x64.zip").Length -lt 20000) { throw "ZIP too small" }
       - uses: actions/upload-artifact@v4
         with:
           name: X-Engine-Living-Winter-Forest-Alpha-0.1-win-x64
