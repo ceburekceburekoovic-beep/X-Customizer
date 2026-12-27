@@ -18,3 +18,10 @@ add_test(NAME x3d_research_cabin_interior COMMAND x3dc ${CMAKE_CURRENT_SOURCE_DI
 add_test(NAME x3d_research_tropical_coast COMMAND x3dc ${CMAKE_CURRENT_SOURCE_DIR}/ResearchScenes/05_tropical_coast.x3dscene --validate)
 add_test(NAME x3d_reject_duplicate_property COMMAND x3dc ${CMAKE_CURRENT_SOURCE_DIR}/tests/duplicate_property.x3dscene --validate)
 set_tests_properties(x3d_reject_duplicate_property PROPERTIES WILL_FAIL TRUE)
+
+# Exercise deterministic XIR export for every research world.
+add_test(NAME x3d_emit_01_forest COMMAND x3dc ${CMAKE_CURRENT_SOURCE_DIR}/ResearchScenes/01_forest.x3dscene --emit-xir ${CMAKE_CURRENT_BINARY_DIR}/01_forest.xir)
+add_test(NAME x3d_emit_02_alpine_valley COMMAND x3dc ${CMAKE_CURRENT_SOURCE_DIR}/ResearchScenes/02_alpine_valley.x3dscene --emit-xir ${CMAKE_CURRENT_BINARY_DIR}/02_alpine_valley.xir)
+add_test(NAME x3d_emit_03_wet_city COMMAND x3dc ${CMAKE_CURRENT_SOURCE_DIR}/ResearchScenes/03_wet_city.x3dscene --emit-xir ${CMAKE_CURRENT_BINARY_DIR}/03_wet_city.xir)
+add_test(NAME x3d_emit_04_cabin_interior COMMAND x3dc ${CMAKE_CURRENT_SOURCE_DIR}/ResearchScenes/04_cabin_interior.x3dscene --emit-xir ${CMAKE_CURRENT_BINARY_DIR}/04_cabin_interior.xir)
+add_test(NAME x3d_emit_05_tropical_coast COMMAND x3dc ${CMAKE_CURRENT_SOURCE_DIR}/ResearchScenes/05_tropical_coast.x3dscene --emit-xir ${CMAKE_CURRENT_BINARY_DIR}/05_tropical_coast.xir)
