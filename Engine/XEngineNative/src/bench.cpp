@@ -24,7 +24,9 @@ using Microsoft::WRL::ComPtr;
 using namespace DirectX;
 
 constexpr wchar_t kVersion[] = L"0.0.3";
-constexpr UINT kInstanceCount = 12000;\nconstexpr UINT kLatitudeSegments = 8;\nconstexpr UINT kLongitudeSegments = 12;
+constexpr UINT kInstanceCount = 12000;
+constexpr UINT kLatitudeSegments = 8;
+constexpr UINT kLongitudeSegments = 12;
 constexpr UINT kFrameHistory = 240;
 
 struct Vertex { XMFLOAT3 position; XMFLOAT3 normal; };
