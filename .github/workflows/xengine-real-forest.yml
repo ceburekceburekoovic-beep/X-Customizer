@@ -33,7 +33,7 @@ jobs:
       - name: Verify binaries
         shell: pwsh
         run: |
-          $bins = @("build/x3d/Release/x3dc.exe", "build/xengine/Release/XEngineForestGen21.exe")
+          $bins = @("build/x3d/Release/x3dc.exe", "build/xengine/Release/X-Engine.exe")
           foreach ($bin in $bins) {
             if (!(Test-Path $bin)) { throw "Missing executable: $bin" }
             if ((Get-Item $bin).Length -lt 10000) { throw "Executable unexpectedly small: $bin" }
@@ -49,17 +49,16 @@ jobs:
           $pkg = "dist/X3D-XEngine-Five-World-Research"
           New-Item -ItemType Directory -Force -Path $pkg | Out-Null
           Copy-Item "build/x3d/Release/x3dc.exe" "$pkg/x3dc.exe"
-          Copy-Item "build/xengine/Release/XEngineForestGen21.exe" "$pkg/XEngineRealForest.exe"
-          Copy-Item "Engine/X3D/Package/START_REAL_FOREST.bat" "$pkg/START_REAL_FOREST.bat"
+          Copy-Item "build/xengine/Release/X-Engine.exe" "$pkg/X-Engine.exe"
+          Copy-Item "Engine/X3D/Package/START_X-ENGINE.bat" "$pkg/START_X-ENGINE.bat"
           Copy-Item "Engine/X3D/Package/REAL_FOREST_README_RU.md" "$pkg/README_RU.md"
-          Copy-Item "Engine/X3D/RESEARCH_DIRECTIONS_RU.md" "$pkg/RESEARCH_DIRECTIONS_RU.md"
-          Copy-Item "Engine/X3D/ResearchScenes/*.x3dscene" "$pkg/"
+          
           @(
-            "X3D + X-Engine Five-World Research Build"
+            "X-Engine Unified Forest Alpha 0.2"
             "Target: Windows x64"
             "Renderer: Direct3D 11"
-            "Contains five X3D research scene descriptions and the experimental forest renderer."
-            "Important: x3dc validates scene syntax. Runtime loading of the five research scenes is not implemented yet."
+            "Single-executable Direct3D 11 forest renderer with denser procedural conifer canopies."
+            "The package contains one executable. The X3D compiler remains a CI development tool and is not shipped separately."
             "Commit: $env:GITHUB_SHA"
           ) | Set-Content "$pkg/BUILD_INFO.txt" -Encoding UTF8
           Compress-Archive -Path "$pkg/*" -DestinationPath "dist/X3D-XEngine-Five-World-Research-win-x64.zip" -Force
