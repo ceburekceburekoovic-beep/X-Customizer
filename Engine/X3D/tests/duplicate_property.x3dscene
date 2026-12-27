@@ -1,0 +1,7 @@
+x3d 0.1;
+world "InvalidScene" {
+    render {
+        quality = high;
+        quality = ultra;
+    }
+}
