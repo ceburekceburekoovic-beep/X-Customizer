@@ -167,6 +167,12 @@ private:
         if (FAILED(hr)) return Error(L"Не удалось получить back buffer.", hr);
         hr = device_->CreateRenderTargetView(back.Get(), nullptr, &rtv_);
         if (FAILED(hr)) return Error(L"Не удалось создать RTV.", hr);
+        D3D11_TEXTURE2D_DESC sd{};
+        sd.Width=width_; sd.Height=height_; sd.MipLevels=1; sd.ArraySize=1; sd.Format=DXGI_FORMAT_R8G8B8A8_UNORM; sd.SampleDesc.Count=1; sd.Usage=D3D11_USAGE_DEFAULT; sd.BindFlags=D3D11_BIND_RENDER_TARGET|D3D11_BIND_SHADER_RESOURCE;
+        hr=device_->CreateTexture2D(&sd,nullptr,&sceneTexture_); if(FAILED(hr)) return Error(L"Scene texture failed.",hr);
+        hr=device_->CreateRenderTargetView(sceneTexture_.Get(),nullptr,&sceneRtv_); if(FAILED(hr)) return Error(L"Scene RTV failed.",hr);
+        hr=device_->CreateShaderResourceView(sceneTexture_.Get(),nullptr,&sceneSrv_); if(FAILED(hr)) return Error(L"Scene SRV failed.",hr);
+        if(!CreateBloomTargets()) return false;
         D3D11_TEXTURE2D_DESC dd{};
         dd.Width = width_; dd.Height = height_; dd.MipLevels = 1; dd.ArraySize = 1;
         dd.Format = DXGI_FORMAT_D24_UNORM_S8_UINT; dd.SampleDesc.Count = 1;
