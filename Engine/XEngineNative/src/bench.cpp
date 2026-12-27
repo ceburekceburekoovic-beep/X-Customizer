@@ -84,12 +84,11 @@ public:
         if (!swap_ || !w || !h) return;
         width_ = w; height_ = h;
         context_->OMSetRenderTargets(0, nullptr, nullptr);
-        rtv_.Reset(); sceneRtv_.Reset(); sceneSrv_.Reset(); sceneTexture_.Reset();
+        rtv_.Reset(); backBuffer_.Reset(); sceneRtv_.Reset(); sceneSrv_.Reset(); sceneTexture_.Reset();
         bloomRtvA_.Reset(); bloomSrvA_.Reset(); bloomTexA_.Reset(); bloomRtvB_.Reset(); bloomSrvB_.Reset(); bloomTexB_.Reset();
         dsv_.Reset(); depth_.Reset();
         HRESULT hr = swap_->ResizeBuffers(0, width_, height_, DXGI_FORMAT_UNKNOWN, 0);
         if (FAILED(hr)) { healthy_ = false; Error(L"ResizeBuffers завершился ошибкой.", hr); return; }
-        backBuffer_.Reset();
         if (!CreateTargets()) healthy_ = false;
     }
 
