@@ -1,0 +1,23 @@
+project "Aurora"
+version 1
+
+scene "Desktop"
+{
+    renderer {
+        backend = "d3d11"
+        quality = "adaptive"
+        fps_limit = 30
+    }
+
+    background {
+        color = "#07152E"
+        parallax = 0.18
+    }
+
+    particles "blue_dust" {
+        count = 42
+        speed = 0.08
+        size = 1.8
+        color = "#398CFF"
+    }
+}
