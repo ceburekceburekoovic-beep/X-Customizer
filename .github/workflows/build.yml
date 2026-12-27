@@ -80,7 +80,7 @@ jobs:
           $release = "Releases/0.0.3"
           New-Item -ItemType Directory -Force -Path $release | Out-Null
           Copy-Item "build/XEngineNative/Release/XEngineBench.exe" "$release/XEngineBench.exe" -Force
-          Copy-Item $releaseReadme = "Releases/0.0.3/README_RU.md" "$release/README_RU.md" -Force
+          Copy-Item "Engine/XEngineNative/README_RU.md" "$release/README_RU.md" -Force
           @(
             "X-Engine Alpha 0.0.3"
             "Architecture: native Win32 + Direct3D 11, instanced tessellated sphere field"
