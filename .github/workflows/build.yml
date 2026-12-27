@@ -74,15 +74,15 @@ jobs:
           $bytes = (Get-ChildItem publish -Recurse -File | Measure-Object -Property Length -Sum).Sum
           Write-Host ("Published payload: {0:N0} bytes ({1:N2} MB)" -f $bytes, ($bytes / 1MB))
           if ($bytes -lt 20MB) { throw "Release package must contain at least 20 MB of real app content and bundled assets." }
-      - name: Assemble versioned X-Engine Alpha 0.0.6 package
+      - name: Assemble versioned X-Engine Alpha 0.0.7 package
         shell: pwsh
         run: |
-          $release = "Releases/0.0.6"
+          $release = "Releases/0.0.7"
           New-Item -ItemType Directory -Force -Path $release | Out-Null
           Copy-Item "build/XEngineNative/Release/XEngineBench.exe" "$release/XEngineBench.exe" -Force
           Copy-Item "Engine/XEngineNative/README_RU.md" "$release/README_RU.md" -Force
           @(
-            "X-Engine Alpha 0.0.6"
+            "X-Engine Alpha 0.0.7"
             "Architecture: native Win32 + Direct3D 11, instanced sphere field with animated multi-light shading and bloom post-processing"
             "Target: Windows x64"
             "Build configuration: Release"
@@ -90,11 +90,11 @@ jobs:
             "Built from commit: $env:GITHUB_SHA"
           ) | Set-Content "$release/BUILD_INFO.txt" -Encoding UTF8
           if (-not (Test-Path "$release/XEngineBench.exe")) { throw "X-Engine executable missing from release folder." }
-      - name: Upload versioned X-Engine Alpha 0.0.6
+      - name: Upload versioned X-Engine Alpha 0.0.7
         uses: actions/upload-artifact@v4
         with:
-          name: X-Engine-Alpha-0.0.6-win-x64
-          path: Releases/0.0.6/**
+          name: X-Engine-Alpha-0.0.7-win-x64
+          path: Releases/0.0.7/**
           if-no-files-found: error
       - name: Upload Windows app
         uses: actions/upload-artifact@v4
