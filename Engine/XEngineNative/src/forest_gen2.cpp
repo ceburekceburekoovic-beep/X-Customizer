@@ -134,6 +134,13 @@ class ForestApp {
          ellipsoid(center,{radius*0.76f,radius*0.42f,radius*0.76f},8,4,foliage);
          XMFLOAT3 cap=center;cap.y+=radius*0.30f;
          ellipsoid(cap,{radius*0.67f,radius*0.17f,radius*0.67f},8,3,(q==0)?snow:snowShade);
+         // Individual fine needle sprays extend beyond the foliage mass.
+         for(int n=0;n<6;n++){
+           float na=a+XM_2PI*n/6.0f+0.18f*hashf(seed+n*19+j*7);
+           float lift=(n%3==0?0.28f:(n%3==1?-0.08f:0.12f))*radius;
+           XMFLOAT3 needleTip{center.x+cosf(na)*radius*1.12f,center.y+lift,center.z+sinf(na)*radius*1.12f};
+           tubeBetween(center,needleTip,0.026f*scale,0.0015f*scale,4,green3);
+         }
        }
        // Fine outer twigs break the repeated tier silhouette.
        for(int twig=0;twig<2;twig++){
