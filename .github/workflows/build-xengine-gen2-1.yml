@@ -1,0 +1,46 @@
+name: X-Engine Forest Generation 2.1
+
+on:
+  push:
+    branches: [1.4.0-shell-lab]
+    paths:
+      - "Engine/XEngineNative/src/forest_gen2_1.cpp"
+      - "Engine/XEngineNative/CMakeLists.txt"
+      - "Engine/XEngineNative/README_FOREST_GEN2_1_RU.md"
+      - ".github/workflows/build-xengine-gen2-1.yml"
+  workflow_dispatch:
+
+jobs:
+  build-gen21:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure native renderer
+        run: cmake -S Engine/XEngineNative -B build/XEngineNative -A x64
+      - name: Build Generation 2.1 renderer
+        run: cmake --build build/XEngineNative --config Release --target XEngineForestGen21
+      - name: Assemble Generation 2.1 package
+        shell: pwsh
+        run: |
+          $release = "Releases/0.1.1"
+          New-Item -ItemType Directory -Force -Path $release | Out-Null
+          Copy-Item "build/XEngineNative/Release/XEngineForestGen21.exe" "$release/XEngineForestGen21.exe" -Force
+          @(
+            "X-Engine Forest Generation 2 Alpha 0.1.1"
+            "Scene: layered high-detail snowy spruce forest"
+            "Geometry: smooth tapered branches, lateral shoots, procedural needle fans and snow ribbons"
+            "Rendering: camera-aware lighting, procedural surface variation, distance fog"
+            "Benchmark: F3 runs 3 conditions x 5 seconds with per-second FPS and frame-time report"
+            "Renderer: native Win32 + Direct3D 11, Shader Model 4.0"
+            "Target: Windows x64"
+            "Built from commit: $env:GITHUB_SHA"
+          ) | Set-Content "$release/BUILD_INFO.txt" -Encoding UTF8
+          Copy-Item "Engine/XEngineNative/README_FOREST_GEN2_1_RU.md" "$release/README_RU.md" -Force
+          if (-not (Test-Path "$release/XEngineForestGen21.exe")) { throw "Generation 2.1 executable missing." }
+          if ((Get-Item "$release/XEngineForestGen21.exe").Length -lt 10000) { throw "Generation 2.1 executable is unexpectedly small." }
+      - name: Upload Generation 2.1 package
+        uses: actions/upload-artifact@v4
+        with:
+          name: X-Engine-Forest-Gen2-Alpha-0.1.1-win-x64
+          path: Releases/0.1.1/**
+          if-no-files-found: error
