@@ -186,7 +186,7 @@ class ForestApp {
      }
    }
    smoothTube({x,h*0.76f,z},{x+0.015f*scale,h*1.08f,z-0.012f*scale},0.09f*scale,0.003f*scale,8,green3);
-   for(int i=0;i<5;i++){
+   for(int i=0;i<(distant?3:5);i++){
      float yy=h*(0.79f+i*0.045f),rr=(0.42f-i*0.075f)*scale;
      ellipsoid({x,yy,z},{rr,0.30f*scale,rr},12,5,(i%2)?green2:green3);
      ellipsoid({x,yy+0.12f*scale,z},{rr*0.74f,0.065f*scale,rr*0.74f},12,3,snow);
