@@ -39,8 +39,8 @@ jobs:
           if ((Get-Item "dist/X-Engine-Photo-Winter-Forest-Alpha-0.2-win-x64.zip").Length -lt 20000) { throw "ZIP too small" }
       - uses: actions/upload-artifact@v4
         with:
-          name: X-Engine-Living-Winter-Forest-Alpha-0.1-win-x64
-          path: dist/X-Engine-Living-Winter-Forest-Alpha-0.1-win-x64.zip
+          name: X-Engine-Photo-Winter-Forest-Alpha-0.2-win-x64
+          path: dist/X-Engine-Photo-Winter-Forest-Alpha-0.2-win-x64.zip
           if-no-files-found: error
           retention-days: 30
 
