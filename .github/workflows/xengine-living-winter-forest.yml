@@ -1,4 +1,4 @@
-name: X-Engine Photo Winter Forest Alpha 0.2
+name: X-Engine Photo Winter Forest Alpha 0.3
 on:
   push:
     branches: [xengine-living-winter-forest-alpha-0.1]
@@ -46,11 +46,18 @@ jobs:
           Copy-Item "Engine/X3D/Package/LIVING_WINTER_FOREST_README_RU.md" "$pkg/README_RU.md"
           @("X-Engine Offline Photo Winter Forest Alpha 0.3","Windows x64","Direct3D 11","Build: $env:GITHUB_SHA","Photo-based forest with local branch sway, cursor response, and procedural snowfall.") | Set-Content "$pkg/BUILD_INFO.txt" -Encoding UTF8
           Compress-Archive -Path "$pkg/*" -DestinationPath "dist/X-Engine-Photo-Winter-Forest-Alpha-0.3-win-x64.zip" -Force
-          if ((Get-Item "dist/X-Engine-Photo-Winter-Forest-Alpha-0.2-win-x64.zip").Length -lt 20000) { throw "ZIP too small" }
+          if ((Get-Item "dist/X-Engine-Photo-Winter-Forest-Alpha-0.3-win-x64.zip").Length -lt 30000) { throw "ZIP too small" }
+          if (!(Test-Path "$pkg/WinterForest.jpg")) { throw "Bundled photo missing" }
+      - name: Verify offline runtime source
+        shell: pwsh
+        run: |
+          $src = Get-Content "Engine/XEngineNative/src/living_winter_forest.cpp" -Raw
+          if ($src -match "URLDownloadToFile|https?://|urlmon") { throw "Runtime network dependency detected" }
+          if ($src -notmatch "WinterForest.jpg") { throw "Local photo loading not found" }
       - uses: actions/upload-artifact@v4
         with:
-          name: X-Engine-Photo-Winter-Forest-Alpha-0.2-win-x64
-          path: dist/X-Engine-Photo-Winter-Forest-Alpha-0.2-win-x64.zip
+          name: X-Engine-Photo-Winter-Forest-Alpha-0.3-win-x64
+          path: dist/X-Engine-Photo-Winter-Forest-Alpha-0.3-win-x64.zip
           if-no-files-found: error
           retention-days: 30
 
