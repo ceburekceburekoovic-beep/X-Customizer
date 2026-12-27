@@ -29,7 +29,7 @@ static float hashf(unsigned x){ x^=x>>16; x*=0x7feb352d; x^=x>>15; x*=0x846ca68b
 
 class ForestApp {
  using clock=std::chrono::steady_clock;
- HWND hwnd{}; UINT width=1280,height=800; bool running=true, snowOn=true; float elapsed=0;
+ HWND hwnd{}; UINT width=1280,height=800; bool running=true, snowOn=true; UINT activeSnowCount=SnowCount; bool suiteRunning=false; int suiteMode=2,suiteSecond=0; double suiteFpsSum=0; std::vector<std::wstring> suiteLines; std::wstring lastSuiteReport; float elapsed=0;
  ComPtr<ID3D11Device> dev; ComPtr<ID3D11DeviceContext> ctx; ComPtr<IDXGISwapChain> swap;
  ComPtr<ID3D11RenderTargetView> rtv; ComPtr<ID3D11Texture2D> depth; ComPtr<ID3D11DepthStencilView> dsv;
  ComPtr<ID3D11Buffer> vb, cb, snowVB, snowIB; ComPtr<ID3D11VertexShader> vs,snowVS; ComPtr<ID3D11PixelShader> ps,snowPS;
@@ -327,10 +327,56 @@ float4 PSMain(O i):SV_TARGET{float r=dot(i.uv,i.uv);float a=(1-smoothstep(0.22,1
    return true;
  }
  static ULONGLONG FileTime(const FILETIME& f){ULARGE_INTEGER u{};u.LowPart=f.dwLowDateTime;u.HighPart=f.dwHighDateTime;return u.QuadPart;}
- void copyStats(){
-   std::wstringstream s;s<<L"X-Engine Forest Generation 2 Alpha 0.1.0 benchmark\r\nScene: Snowy pine forest path\r\nGPU: Direct3D 11 hardware adapter\r\n"<<std::fixed<<std::setprecision(2)<<L"FPS: "<<fps<<L"\r\nFrame time avg: "<<avg<<L" ms\r\nGPU time: "<<gpuMs<<L" ms\r\nScene vertices: "<<vertexCount<<L"\r\nSnow particles: "<<(snowOn?SnowCount:0)<<L"\r\nSnow: "<<(snowOn?L"ON":L"OFF")<<L"\r\n";
-   std::wstring v=s.str();if(OpenClipboard(hwnd)){EmptyClipboard();HGLOBAL m=GlobalAlloc(GMEM_MOVEABLE,(v.size()+1)*sizeof(wchar_t));if(m){void*p=GlobalLock(m);if(p){memcpy(p,v.c_str(),(v.size()+1)*sizeof(wchar_t));GlobalUnlock(m);if(!SetClipboardData(CF_UNICODETEXT,m))GlobalFree(m);}else GlobalFree(m);}CloseClipboard();}
+
+ void writeClipboard(const std::wstring& value){
+   if(OpenClipboard(hwnd)){
+     EmptyClipboard();
+     HGLOBAL m=GlobalAlloc(GMEM_MOVEABLE,(value.size()+1)*sizeof(wchar_t));
+     if(m){void*p=GlobalLock(m);if(p){memcpy(p,value.c_str(),(value.size()+1)*sizeof(wchar_t));GlobalUnlock(m);if(!SetClipboardData(CF_UNICODETEXT,m))GlobalFree(m);}else GlobalFree(m);}
+     CloseClipboard();
+   }
  }
+ void copyStats(){
+   if(!lastSuiteReport.empty()){writeClipboard(lastSuiteReport);return;}
+   std::wstringstream out;
+   out<<L"X-Engine Forest Generation 2 Alpha 0.1.1 benchmark\r\nScene: Snowy pine forest path\r\nGPU: Direct3D 11 hardware adapter\r\n"
+      <<std::fixed<<std::setprecision(2)<<L"FPS: "<<fps<<L"\r\nFrame time avg: "<<avg<<L" ms\r\nGPU time: "<<gpuMs<<L" ms\r\nScene vertices: "<<vertexCount
+      <<L"\r\nSnow particles: "<<(snowOn?activeSnowCount:0)<<L"\r\nSnow: "<<(snowOn?L"ON":L"OFF")<<L"\r\n";
+   writeClipboard(out.str());
+ }
+ void startSuite(){
+   if(suiteRunning)return;
+   suiteRunning=true;suiteMode=2;suiteSecond=0;suiteFpsSum=0;frames=0;sample=clock::now();
+   suiteLines.clear();
+   suiteLines.push_back(L"X-Engine Forest Generation 2 Alpha 0.1.1 AUTOMATED BENCHMARK");
+   suiteLines.push_back(L"Each condition: 5 seconds; one FPS sample per second.");
+   suiteLines.push_back(L"Conditions: 18000 snow / 9000 snow / no snow.");
+   lastSuiteReport.clear();snowOn=true;activeSnowCount=SnowCount;
+   SetWindowTextW(hwnd,L"X-Engine Gen 2.1 | Test 1/3: 18000 snow");
+ }
+ void suiteTick(double measuredFps,double frameMs){
+   if(!suiteRunning)return;
+   const wchar_t* mode=suiteMode==2?L"FULL_SNOW_18000":(suiteMode==1?L"HALF_SNOW_9000":L"NO_SNOW");
+   std::wstringstream line;
+   line<<mode<<L" | second "<<(suiteSecond+1)<<L"/5 | FPS "<<std::fixed<<std::setprecision(2)<<measuredFps<<L" | frame "<<frameMs<<L" ms";
+   suiteLines.push_back(line.str());suiteFpsSum+=measuredFps;suiteSecond++;
+   if(suiteSecond>=5){
+     std::wstringstream summary;
+     summary<<L"AVERAGE "<<mode<<L" | "<<std::fixed<<std::setprecision(2)<<suiteFpsSum/5.0<<L" FPS";
+     suiteLines.push_back(summary.str());
+     suiteMode--;suiteSecond=0;suiteFpsSum=0;
+     if(suiteMode<0){
+       suiteRunning=false;snowOn=true;activeSnowCount=SnowCount;
+       std::wstringstream report;for(const auto& item:suiteLines)report<<item<<L"\r\n";
+       lastSuiteReport=report.str();writeClipboard(lastSuiteReport);
+       SetWindowTextW(hwnd,L"X-Engine Gen 2.1 | 15-second benchmark copied to clipboard");
+       return;
+     }
+     snowOn=suiteMode>0;
+     activeSnowCount=suiteMode==2?SnowCount:(suiteMode==1?HalfSnowCount:0);
+   }
+ }
+
  void render(){
    auto now=clock::now();double dt=std::chrono::duration<double,std::milli>(now-last).count();last=now;if(dt>0&&dt<5000){times[ti]=dt;ti=(ti+1)%times.size();tc=std::min(tc+1,times.size());}
    elapsed=std::chrono::duration<float>(now-start).count();
@@ -345,7 +391,7 @@ float4 PSMain(O i):SV_TARGET{float r=dot(i.uv,i.uv);float a=(1-smoothstep(0.22,1
    if(snowOn&&activeSnowCount>0){ID3D11Buffer* sb[]={snowVB.Get(),snowIB.Get()};UINT ss[]={sizeof(XMFLOAT2),sizeof(Snow)};UINT so[]={0,0};ctx->IASetVertexBuffers(0,2,sb,ss,so);ctx->IASetInputLayout(snowLayout.Get());ctx->VSSetShader(snowVS.Get(),nullptr,0);ctx->PSSetShader(snowPS.Get(),nullptr,0);ctx->OMSetBlendState(blend.Get(),nullptr,0xffffffff);ctx->OMSetDepthStencilState(snowDepth.Get(),0);ctx->DrawInstanced(6,activeSnowCount,0,0);ctx->OMSetBlendState(nullptr,nullptr,0xffffffff);}
    ctx->End(qEnd.Get());swap->Present(0,0);
    UINT64 a=0,btime=0;D3D11_QUERY_DATA_TIMESTAMP_DISJOINT dis{};if(ctx->GetData(qDisjoint.Get(),&dis,sizeof(dis),0)==S_OK&&!dis.Disjoint&&dis.Frequency&&ctx->GetData(qStart.Get(),&a,sizeof(a),0)==S_OK&&ctx->GetData(qEnd.Get(),&btime,sizeof(btime),0)==S_OK&&btime>=a)gpuMs=double(btime-a)*1000.0/dis.Frequency;
-   frames++;double e=std::chrono::duration<double>(now-sample).count();if(e>=1){fps=frames/e;avg=1000.0/fps;frames=0;sample=now;std::vector<double> sorted(times.begin(),times.begin()+tc);if(!sorted.empty()){std::sort(sorted.begin(),sorted.end());p95=sorted[(size_t)ceil(sorted.size()*0.95)-1];}
+   frames++;double e=std::chrono::duration<double>(now-sample).count();if(e>=1){fps=frames/e;avg=1000.0/fps;frames=0;sample=now;suiteTick(fps,avg);std::vector<double> sorted(times.begin(),times.begin()+tc);if(!sorted.empty()){std::sort(sorted.begin(),sorted.end());p95=sorted[(size_t)ceil(sorted.size()*0.95)-1];}
      FILETIME x{},y{},z{},w{};if(GetProcessTimes(GetCurrentProcess(),&x,&y,&z,&w)){ULONGLONG t=FileTime(z)+FileTime(w);DWORD n=GetActiveProcessorCount(ALL_PROCESSOR_GROUPS);if(prevCpu&&n)cpu=(double(t-prevCpu)/1e7)/(e*n)*100;prevCpu=t;}
      PROCESS_MEMORY_COUNTERS_EX m{};m.cb=sizeof(m);if(GetProcessMemoryInfo(GetCurrentProcess(),(PROCESS_MEMORY_COUNTERS*)&m,sizeof(m)))ram=double(m.WorkingSetSize)/(1024*1024);
      std::wstringstream title;title<<L"X-Engine Forest Gen 2 0.1.0 | "<<std::fixed<<std::setprecision(1)<<fps<<L" FPS | "<<vertexCount/3<<L" triangles | "<<(snowOn?activeSnowCount:0)<<L" snowflakes | F1 snow F2 copy F3 15s suite";SetWindowTextW(hwnd,title.str().c_str());
@@ -353,7 +399,7 @@ float4 PSMain(O i):SV_TARGET{float r=dot(i.uv,i.uv);float a=(1-smoothstep(0.22,1
  }
 public:
  bool run(HINSTANCE inst,int show){
-   WNDCLASSEXW wc{sizeof(wc)};wc.lpfnWndProc=[](HWND h,UINT m,WPARAM w,LPARAM l)->LRESULT{ForestApp* a=(ForestApp*)GetWindowLongPtrW(h,GWLP_USERDATA);if(m==WM_NCCREATE){auto*c=(CREATESTRUCTW*)l;a=(ForestApp*)c->lpCreateParams;SetWindowLongPtrW(h,GWLP_USERDATA,(LONG_PTR)a);}if(a){if(m==WM_SIZE&&w!=SIZE_MINIMIZED){a->width=LOWORD(l);a->height=HIWORD(l);return 0;}if(m==WM_KEYDOWN&&w==VK_F1){a->snowOn=!a->snowOn;return 0;}if(m==WM_KEYDOWN&&w==VK_F2){a->copyStats();return 0;}if(m==WM_DESTROY){PostQuitMessage(0);return 0;}}return DefWindowProcW(h,m,w,l);};wc.hInstance=inst;wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);wc.lpszClassName=L"XEngineForestGen2";RegisterClassExW(&wc);
+   WNDCLASSEXW wc{sizeof(wc)};wc.lpfnWndProc=[](HWND h,UINT m,WPARAM w,LPARAM l)->LRESULT{ForestApp* a=(ForestApp*)GetWindowLongPtrW(h,GWLP_USERDATA);if(m==WM_NCCREATE){auto*c=(CREATESTRUCTW*)l;a=(ForestApp*)c->lpCreateParams;SetWindowLongPtrW(h,GWLP_USERDATA,(LONG_PTR)a);}if(a){if(m==WM_SIZE&&w!=SIZE_MINIMIZED){a->width=LOWORD(l);a->height=HIWORD(l);return 0;}if(m==WM_KEYDOWN&&w==VK_F1){if(!a->suiteRunning){a->snowOn=!a->snowOn;a->activeSnowCount=SnowCount;}return 0;}if(m==WM_KEYDOWN&&w==VK_F2){a->copyStats();return 0;}if(m==WM_KEYDOWN&&w==VK_F3){a->startSuite();return 0;}if(m==WM_DESTROY){PostQuitMessage(0);return 0;}}return DefWindowProcW(h,m,w,l);};wc.hInstance=inst;wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);wc.lpszClassName=L"XEngineForestGen2";RegisterClassExW(&wc);
    HWND h=CreateWindowExW(0,wc.lpszClassName,L"X-Engine Forest Generation 2 Alpha 0.1.0",WS_OVERLAPPEDWINDOW,CW_USEDEFAULT,CW_USEDEFAULT,1280,800,nullptr,nullptr,inst,this);if(!h)return false;hwnd=h;if(!init(h))return false;ShowWindow(h,show);UpdateWindow(h);
    MSG msg{};bool go=true;while(go){while(PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)){if(msg.message==WM_QUIT){go=false;break;}TranslateMessage(&msg);DispatchMessageW(&msg);}if(go)render();}return true;
  }
