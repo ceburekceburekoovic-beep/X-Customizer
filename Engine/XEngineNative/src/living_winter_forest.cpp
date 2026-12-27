@@ -10,6 +10,7 @@
 #include <wrl/client.h>
 #include <algorithm>
 #include <chrono>
+#include <cstring>
 #include <cmath>
 #include <cstdint>
 #include <string>
@@ -43,7 +44,7 @@ class PhotoForest {
         wchar_t temp[MAX_PATH]{};
         if (!GetTempPathW(MAX_PATH,temp)) return false;
         std::wstring file=std::wstring(temp)+L"XEngine_WinterForest.jpg";
-        const wchar_t* url=L"https://images.unsplash.com/photo-1771429674439-9c2fb7f88d3b?auto=format&fit=crop&w=2560&q=88";
+        const wchar_t* url=L"https://images.unsplash.com/photo-1771429674439-9c2fb7f88d3b?auto=format&w=2560&q=88";
         if (URLDownloadToFileW(nullptr,url,file.c_str(),0,nullptr)!=S_OK) {
             if (GetFileAttributesW(file.c_str())==INVALID_FILE_ATTRIBUTES) return false;
         }
@@ -177,7 +178,7 @@ class PhotoForest {
         if(!self) return DefWindowProcW(h,msg,wp,lp);
         switch(msg) {
         case WM_SIZE: self->resize(LOWORD(lp),HIWORD(lp)); return 0;
-        case WM_MOUSEMOVE: self->mouseX=(float)GET_X_LPARAM(lp)/max(1u,self->width); self->mouseY=(float)GET_Y_LPARAM(lp)/max(1u,self->height); self->mouseOn=true; return 0;
+        case WM_MOUSEMOVE: { TRACKMOUSEEVENT tme{sizeof(TRACKMOUSEEVENT),TME_LEAVE,h,0}; TrackMouseEvent(&tme); self->mouseX=(float)GET_X_LPARAM(lp)/std::max(1u,self->width); self->mouseY=(float)GET_Y_LPARAM(lp)/std::max(1u,self->height); self->mouseOn=true; return 0; }
         case WM_MOUSELEAVE: self->mouseOn=false; self->mouseX=-10; self->mouseY=-10; return 0;
         case WM_KEYDOWN: if(wp==VK_ESCAPE) DestroyWindow(h); if(wp==VK_F1) self->snowOn=!self->snowOn; return 0;
         case WM_DESTROY: PostQuitMessage(0); return 0;
