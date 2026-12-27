@@ -1,0 +1,21 @@
+x3d 0.1;
+world "WarmCabinInterior" {
+ render { api = d3d11; quality = cinematic; tone_mapping = aces; shadows = high; anti_aliasing = taa; global_illumination = baked_probes; reflections = local_probes; resolution_scale = 1.0; }
+ camera "interior" { position = (3.4m, 1.65m, -4.8m); look_at = (0m, 1.4m, 1.8m); fov = 57deg; aperture = 2.4; focus_distance = 4.5m; }
+ environment { sky = winter_day; exposure = 0.78; ambient_intensity = 0.16; }
+ material "oak" { model = pbr; base_color = rgb(0.28, 0.16, 0.085); roughness = 0.72; normal = wood_grain(scale = 0.18m); }
+ material "linen" { model = pbr; base_color = rgb(0.48, 0.43, 0.35); roughness = 0.96; sheen = 0.24; normal = woven_fabric(scale = 2mm); }
+ material "ceramic" { model = pbr; base_color = rgb(0.66, 0.61, 0.52); roughness = 0.24; }
+ material "window_glass" { model = pbr; base_color = rgb(0.72, 0.82, 0.88); roughness = 0.04; transmission = 0.94; ior = 1.5; }
+ material "fire_glow" { model = emissive; color = rgb(1.0, 0.28, 0.06); intensity = 5.5; }
+ object "room_shell" { generator = architecture.cabin_room; size = (8m, 3.4m, 10m); wall_material = "oak"; floor_material = "oak"; ceiling = timber_beams; }
+ mesh "table" { generator = furniture.rustic_table; material = "oak"; wear = edge_wear; seed = 401; }
+ mesh "chair" { generator = furniture.wooden_chair; material = "oak"; seed = 402; }
+ mesh "curtains" { generator = cloth.draped_fabric; material = "linen"; folds = natural; seed = 403; }
+ object "window" { mesh = primitive.rectangle; material = "window_glass"; size = (1.8m, 1.4m); position = (0m, 1.9m, 4.8m); }
+ object "fireplace" { generator = interior.stone_fireplace; flame = procedural_fire; material = "ceramic"; }
+ scatter "small_props" { source = ["ceramic_mug", "book_stack", "wood_bowl", "folded_blanket"]; placement = authored_surface_points; variation = subtle; seed = 404; }
+ light "window_sun" { type = directional; direction = (-0.3, -0.5, 0.8); color_temperature = 7200K; intensity = 2.6; shadows = high; }
+ light "fire" { type = area; shape = rectangle; size = (0.7m, 0.4m); color = rgb(1.0, 0.24, 0.055); intensity = 420lm; flicker = subtle; }
+ effect "dust" { type = particles; count = 240; motion = slow_convection; illuminated = true; }
+}
